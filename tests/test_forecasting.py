@@ -1,0 +1,151 @@
+"""Tests for graph building, baselines, scoring, and the model."""
+
+import numpy as np
+import pytest
+import torch
+from torch_geometric.data import Batch
+
+from soccer_forecast.graphs import nearest_neighbor_edges, to_graph
+from soccer_forecast.metrics import score_matches, summarize
+from soccer_forecast.model import FIT_DAMPING, Forecaster, fitted_line, keep_moving
+
+
+def window() -> dict[str, np.ndarray]:
+    """Build a 4-player window where player p runs 1 m per step along x from x = 10 p."""
+    steps = np.arange(20, dtype=np.float32)
+    x = 10 * np.arange(4, dtype=np.float32)[:, None] + steps[None]
+    positions = np.stack([x, np.zeros_like(x)], axis=-1)
+    return {
+        "history": positions[:, :10],
+        "future": positions[:, 10:],
+        "team": np.zeros(4, dtype=np.int8),
+        "goalkeeper": np.zeros(4, dtype=bool),
+        "ball": np.zeros((10, 2), dtype=np.float32),
+    }
+
+
+def batch_of(data: dict[str, np.ndarray], k: int | None):
+    """Batch two copies of a window so the model sees more than one graph."""
+    return Batch.from_data_list([to_graph(data, k), to_graph(data, k)])
+
+
+def moved_other_player(data: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """Return a copy of a window with player 3's history shifted."""
+    moved = {name: array.copy() for name, array in data.items()}
+    moved["history"][3] += 5.0
+    return moved
+
+
+def test_nearest_neighbors_point_at_the_listener():
+    """Each player hears from exactly its k nearest players, never itself."""
+    positions = torch.tensor([[0.0, 0.0], [1.0, 0.0], [3.0, 0.0], [10.0, 0.0]])
+    senders, receivers = nearest_neighbor_edges(positions, k=1)
+    assert dict(zip(receivers.tolist(), senders.tolist())) == {0: 1, 1: 0, 2: 1, 3: 2}
+
+
+def test_no_neighbors_gives_no_edges():
+    """k=0 is the version where players hear from nobody."""
+    assert nearest_neighbor_edges(torch.zeros((4, 2)), k=0).shape == (2, 0)
+
+
+@pytest.mark.parametrize("k", [None, 50])
+def test_everyone_connects_each_player_to_all_others(k):
+    """k=None, or a k above the number of other players, connects everyone."""
+    senders, receivers = nearest_neighbor_edges(torch.rand(22, 2), k)
+    assert (senders != receivers).all()
+    assert receivers.bincount().tolist() == [21] * 22
+
+
+def test_to_graph_measures_motion_from_now():
+    """History and targets are displacements from the last observed position."""
+    graph = to_graph(window(), k=2)
+    assert graph.now[1].tolist() == [19.0, 0.0]
+    assert graph.history[1, 0].tolist() == [-9.0, 0.0]
+    assert graph.y[1, 0].tolist() == [1.0, 0.0]
+    assert graph.y[1, -1].tolist() == [10.0, 0.0]
+    assert graph.ball.shape == (1, 10, 2)
+
+
+def test_to_graph_marks_missing_frames():
+    """Missing positions become zeros and are flagged as absent."""
+    data = window()
+    data["history"][2, 3] = np.nan
+    data["future"][2, 5] = np.nan
+    graph = to_graph(data, k=2)
+    assert not graph.history_present[2, 3] and graph.history_present[2, 4]
+    assert graph.history[2, 3].tolist() == [0.0, 0.0]
+    assert not graph.y_present[2, 5]
+
+
+def test_baselines_on_a_player_at_constant_speed():
+    """Keep moving is exact at constant speed, and the fitted line is exact up to its damping."""
+    batch = batch_of(window(), k=0)
+    assert torch.allclose(keep_moving(batch), batch.y)
+    assert torch.allclose(fitted_line(batch), FIT_DAMPING * batch.y)
+
+
+def test_fitted_line_skips_missing_positions():
+    """A missing sample does not change the fitted speed of a steady player."""
+    data = window()
+    data["history"][1, 7] = np.nan
+    batch = batch_of(data, k=0)
+    assert torch.allclose(fitted_line(batch)[1], FIT_DAMPING * batch.y[1])
+
+
+def test_summarize_counts_only_recorded_frames():
+    """Missing frames are excluded from ADE, and FDE uses only the last frame."""
+    distances = torch.tensor([[1.0, 3.0], [100.0, 5.0]])
+    present = torch.tensor([[True, True], [False, True]])
+    assert summarize(distances, present) == pytest.approx({"ade": 3.0, "fde": 4.0})
+
+
+def test_score_matches_reports_each_match_and_all():
+    """A perfect forecast scores zero for each match and overall."""
+    graphs = {"a": [to_graph(window(), k=0)], "b": [to_graph(window(), k=0)]}
+    results = score_matches(lambda batch: batch.y, graphs, device="cpu")
+    assert results == {name: {"ade": 0.0, "fde": 0.0} for name in ("a", "b", "all")}
+
+
+def test_forecaster_output_shape():
+    """The model returns 10 future (x, y) displacements for every player in the batch."""
+    assert Forecaster(64, 2)(batch_of(window(), k=2)).shape == (8, 10, 2)
+
+
+def test_no_edges_means_players_ignore_each_other():
+    """With no edges, moving one player cannot change another player's forecast."""
+    model = Forecaster(64, 2)
+    before = model(batch_of(window(), k=0))
+    after = model(batch_of(moved_other_player(window()), k=0))
+    assert torch.allclose(before[0], after[0])
+
+
+def test_everyone_edges_let_players_affect_each_other():
+    """With every player connected, moving one player changes the others' forecasts."""
+    model = Forecaster(64, 2)
+    before = model(batch_of(window(), k=None))
+    after = model(batch_of(moved_other_player(window()), k=None))
+    assert not torch.allclose(before[0], after[0])
+
+
+def test_players_read_the_ball():
+    """Moving the ball changes the forecast even with no player edges."""
+    moved = window()
+    moved["ball"] = moved["ball"] + 10.0
+    model = Forecaster(64, 2)
+    assert not torch.allclose(model(batch_of(window(), k=0)), model(batch_of(moved, k=0)))
+
+
+def test_forecaster_can_fit_one_batch():
+    """A few training steps on one batch reduce the error."""
+    torch.manual_seed(0)
+    batch = batch_of(window(), k=2)
+    model = Forecaster(64, 2)
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-2)
+    losses = []
+    for _ in range(50):
+        loss = (model(batch) - batch.y).pow(2).mean()
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        losses.append(loss.item())
+    assert losses[-1] < losses[0] / 10

@@ -1,0 +1,146 @@
+"""The forecasting network and the simple baselines it has to beat.
+
+Every player's history goes through a GRU. Each player then reads the ball once, and players
+exchange messages along the graph's edges. The ball never reads from players, so it cannot
+carry information from one player to another.
+"""
+
+import torch
+from torch import nn
+from torch_geometric.nn import MessagePassing
+
+from soccer_forecast.data import N_FUTURE, N_OBSERVED
+
+DISTANCE_SCALE = 10.0  # metres; keeps network inputs and outputs close to 1
+PITCH_HALF_SIZE = (52.5, 34.0)  # metres
+VELOCITY_LOOKBACK = 5  # steps of 0.2 s; 1 s was the best "keep moving" lookback on validation
+FIT_SAMPLES = 6  # the fitted-line baseline uses the last second of samples
+FIT_DAMPING = 0.8  # players slow and turn; this and FIT_SAMPLES were chosen on training matches
+
+PLAYER_FEATURES = 7
+BALL_FEATURES = 4
+EDGE_FEATURES = 5
+TO_BALL_FEATURES = 2
+
+
+def recent_velocity(batch) -> torch.Tensor:
+    """Return each player's average velocity over the last second, in metres per step.
+
+    A player with no position that far back counts as not moving.
+    """
+    return -batch.history[:, -1 - VELOCITY_LOOKBACK] / VELOCITY_LOOKBACK
+
+
+def extrapolate(velocity: torch.Tensor) -> torch.Tensor:
+    """Turn a velocity per step, (players, 2), into displacements, (players, 10, 2)."""
+    steps = torch.arange(1, N_FUTURE + 1, device=velocity.device)
+    return velocity[:, None] * steps[:, None]
+
+
+def stand_still(batch) -> torch.Tensor:
+    """Predict that every player stays where they are."""
+    return torch.zeros_like(batch.y)
+
+
+def keep_moving(batch) -> torch.Tensor:
+    """Predict that every player continues at their average velocity over the last second."""
+    return extrapolate(recent_velocity(batch))
+
+
+def fitted_line(batch) -> torch.Tensor:
+    """Extend a damped straight line fitted to each player's last second of positions.
+
+    Fitting through several samples averages out the grid rounding in recorded positions.
+    """
+    positions = batch.history[:, -FIT_SAMPLES:]  # (players, samples, 2)
+    weights = batch.history_present[:, -FIT_SAMPLES:].float()[..., None]  # zero where missing
+    times = torch.arange(FIT_SAMPLES, device=positions.device)[None, :, None]
+
+    total = weights.sum(dim=1, keepdim=True)  # at least 1: every player is recorded now
+    time_offset = times - (weights * times).sum(dim=1, keepdim=True) / total
+    covariance = (weights * time_offset * positions).sum(dim=1)
+    variance = (weights * time_offset**2).sum(dim=1).clamp(min=1e-6)
+    return extrapolate(FIT_DAMPING * covariance / variance)
+
+
+def player_features(batch) -> torch.Tensor:
+    """Stack each player's inputs for every observed frame, (players, 10, 7)."""
+    pitch = batch.now.new_tensor(PITCH_HALF_SIZE)
+    motion = [batch.history / DISTANCE_SCALE, batch.history_present[..., None].float()]
+    static = [batch.now / pitch, batch.team[:, None].float(), batch.goalkeeper[:, None].float()]
+    static = torch.cat(static, dim=-1)[:, None].expand(-1, N_OBSERVED, -1)
+    return torch.cat([*motion, static], dim=-1)
+
+
+def ball_features(batch) -> torch.Tensor:
+    """Stack the ball's inputs for every observed frame, (balls, 10, 4)."""
+    pitch = batch.ball.new_tensor(PITCH_HALF_SIZE)
+    ball_now = batch.ball[:, -1:]
+    path = (batch.ball - ball_now) / DISTANCE_SCALE
+    return torch.cat([path, (ball_now / pitch).expand(-1, N_OBSERVED, -1)], dim=-1)
+
+
+def edge_features(batch) -> torch.Tensor:
+    """Describe each edge: relative position, relative velocity, and whether on the same team."""
+    senders, receivers = batch.edge_index
+    velocity = recent_velocity(batch)
+    position = (batch.now[senders] - batch.now[receivers]) / DISTANCE_SCALE
+    same_team = (batch.team[senders] == batch.team[receivers])[:, None].float()
+    return torch.cat([position, velocity[senders] - velocity[receivers], same_team], dim=-1)
+
+
+def mlp(input_size: int, hidden_size: int, output_size: int) -> nn.Sequential:
+    """Build a small network with one hidden layer."""
+    return nn.Sequential(
+        nn.Linear(input_size, hidden_size), nn.ReLU(), nn.Linear(hidden_size, output_size)
+    )
+
+
+class PlayerMessages(MessagePassing):
+    """One round of messages: h'_i = h_i + Update(h_i, mean over j of Message(h_i, h_j, e_ji))."""
+
+    def __init__(self, size: int) -> None:
+        """Create the message and update networks."""
+        super().__init__(aggr="mean")
+        self.message_net = mlp(2 * size + EDGE_FEATURES, size, size)
+        self.update_net = mlp(2 * size, size, size)
+
+    def forward(self, h, edge_index, edge_attr) -> torch.Tensor:
+        """Update every player's state from the messages it receives."""
+        heard = self.propagate(edge_index, h=h, edge_attr=edge_attr)
+        return h + self.update_net(torch.cat([h, heard], dim=-1))
+
+    def message(self, h_i, h_j, edge_attr) -> torch.Tensor:
+        """Compute what sender j tells receiver i."""
+        return self.message_net(torch.cat([h_i, h_j, edge_attr], dim=-1))
+
+
+class Forecaster(nn.Module):
+    """Predict each player's displacement over the next 10 frames.
+
+    Which version this is, no other players, nearest players, or everyone, is decided only by
+    the edges in the batch.
+    """
+
+    def __init__(self, size: int, rounds: int) -> None:
+        """Create the encoders, the message-passing rounds, and the decoder."""
+        super().__init__()
+        self.player_encoder = nn.GRU(PLAYER_FEATURES, size, batch_first=True)
+        self.ball_encoder = nn.GRU(BALL_FEATURES, size, batch_first=True)
+        self.read_ball = mlp(2 * size + TO_BALL_FEATURES, size, size)
+        self.rounds = nn.ModuleList(PlayerMessages(size) for _ in range(rounds))
+        self.decoder = mlp(size, size, 2 * N_FUTURE)
+
+    def forward(self, batch) -> torch.Tensor:
+        """Return predicted displacements in metres, (players, 10, 2)."""
+        _, h = self.player_encoder(player_features(batch))
+        _, h_ball = self.ball_encoder(ball_features(batch))
+        h, h_ball = h[0], h_ball[0][batch.batch]  # one ball state per player
+
+        to_ball = (batch.ball[batch.batch, -1] - batch.now) / DISTANCE_SCALE
+        h = h + self.read_ball(torch.cat([h, h_ball, to_ball], dim=-1))
+
+        edge_attr = edge_features(batch)
+        for messages in self.rounds:
+            h = messages(h, batch.edge_index, edge_attr)
+        return self.decoder(h).view(-1, N_FUTURE, 2) * DISTANCE_SCALE

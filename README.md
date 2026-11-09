@@ -1,4 +1,4 @@
-# Who Reacts to Whom?
+# Soccer Graph Forecast
 
 Forecasting soccer player movement with graph neural networks on
 [SoccerTrack v2](https://huggingface.co/datasets/atomscott/soccertrack-v2).

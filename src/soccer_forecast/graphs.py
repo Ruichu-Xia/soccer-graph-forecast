@@ -7,6 +7,11 @@ from torch_geometric.data import Data
 from soccer_forecast.data import load_windows
 
 
+def neighbor_count(setting: str) -> int | None:
+    """Turn a --neighbors setting, "all" or a number, into the k of nearest_neighbor_edges."""
+    return None if setting == "all" else int(setting)
+
+
 def nearest_neighbor_edges(positions: torch.Tensor, k: int | None) -> torch.Tensor:
     """Return edges (2, edges) running from each player's k nearest players to that player.
 

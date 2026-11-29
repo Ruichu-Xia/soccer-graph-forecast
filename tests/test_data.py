@@ -125,7 +125,16 @@ def test_cut_window_skips_unusable_windows():
     no_event_yet = fake_half()
     no_event_yet["event_frames"] = np.array([100])
     assert cut_window(no_event_yet, start=0, hold_ball=True) is None
+    assert cut_window(no_event_yet, start=0, hold_ball=False) is None
 
     no_ball = fake_half()
     no_ball["ball"][45] = np.nan
     assert cut_window(no_ball, start=0, hold_ball=False) is None
+
+
+def test_both_ball_versions_keep_the_same_windows():
+    """A ball gap that only one version would read still skips the window for both."""
+    half = fake_half()
+    half["ball"][65] = np.nan  # in the window at 20, only the released ball reads frame 65
+    assert cut_window(half, start=20, hold_ball=True) is None
+    assert cut_window(half, start=20, hold_ball=False) is None

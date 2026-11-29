@@ -22,6 +22,7 @@ from soccer_forecast.data import (
     load_half,
     window_starts,
 )
+from soccer_forecast.graphs import neighbor_count
 from soccer_forecast.metrics import summarize
 from soccer_forecast.model import Forecaster, fitted_line
 from soccer_forecast.rollout import CHUNK_FRAMES, roll_out
@@ -54,15 +55,16 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def label(config: dict) -> str:
-    """Name a run for the page from the same settings as its folder, e.g. "Nearest 4"."""
+def label(run: str, config: dict) -> str:
+    """Name a run for the page, e.g. "Nearest 4" or "Everyone, original ball, rounds-1"."""
     neighbors = config["neighbors"]
-    name = {"0": "No other players", "all": "Everyone"}.get(neighbors, f"Nearest {neighbors}")
+    parts = [{"0": "No other players", "all": "Everyone"}.get(neighbors, f"Nearest {neighbors}")]
     if config["ball"] == "original":
-        name += ", original ball"
+        parts.append("original ball")
+    parts += run.split("_")[2:-1]  # settings changed from their defaults, named by train.py
     if config["seed"] != 0:
-        name += f", seed {config['seed']}"
-    return name
+        parts.append(f"seed {config['seed']}")
+    return ", ".join(parts)
 
 
 def load_run(name: str) -> tuple[str, tuple[Forecaster, bool, int | None]]:
@@ -71,8 +73,8 @@ def load_run(name: str) -> tuple[str, tuple[Forecaster, bool, int | None]]:
     config = json.loads((run_dir / "config.json").read_text())
     model = Forecaster(config["hidden_size"], config["rounds"])
     model.load_state_dict(torch.load(run_dir / "model.pt", map_location="cpu"))
-    k = None if config["neighbors"] == "all" else int(config["neighbors"])
-    return label(config), (model.eval(), config["ball"] == "held", k)
+    k = neighbor_count(config["neighbors"])
+    return label(name, config), (model.eval(), config["ball"] == "held", k)
 
 
 def rounded(values, decimals: int = 1) -> list:
@@ -143,11 +145,12 @@ def main() -> None:
     args.out.write_text(TEMPLATE.read_text().replace("__DATA__", data))
 
     print(f"wrote {args.out} with {len(windows)} windows, each forecasting {args.seconds} s")
+    width = max(len(name) for name in [*models, "error in metres at"])
     marks = "".join(f"{(c + 1) * CHUNK_SECONDS:>5d} s" for c in range(chunks))
-    print(f"  {'error in metres at':20s}{marks}   ADE")
+    print(f"  {'error in metres at':{width}s}{marks}   ADE")
     for name in models:
         values = "".join(f"{error:7.2f}" for error in chunk_errors[name])
-        print(f"  {name:20s}{values} {stretch_ade[name]:5.2f}")
+        print(f"  {name:{width}s}{values} {stretch_ade[name]:5.2f}")
 
 
 if __name__ == "__main__":

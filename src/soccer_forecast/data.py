@@ -97,7 +97,8 @@ def cut_window(
 
     The released ball track moves in straight lines toward the next event, so its positions
     after the latest event depend on the future. With hold_ball, the ball stays where it was
-    at the latest event instead.
+    at the latest event instead. A window is kept only if both ball versions are usable, so
+    both versions see exactly the same windows.
     """
     frames = start + SAMPLE_EVERY * np.arange(N_OBSERVED + n_future)
     observed = frames[:N_OBSERVED]
@@ -107,15 +108,13 @@ def cut_window(
     if not present.any():
         return None
 
-    ball_frames = observed
-    if hold_ball:
-        earlier_events = half["event_frames"][half["event_frames"] <= now]
-        if len(earlier_events) == 0:
-            return None
-        ball_frames = np.minimum(observed, earlier_events[-1])
-    ball = half["ball"][ball_frames]
-    if not np.isfinite(ball).all():
+    earlier_events = half["event_frames"][half["event_frames"] <= now]
+    if len(earlier_events) == 0:
+        return None  # no event yet, so there is nowhere to hold the ball
+    held_frames = np.minimum(observed, earlier_events[-1])
+    if not np.isfinite(half["ball"][np.concatenate([observed, held_frames])]).all():
         return None
+    ball = half["ball"][held_frames if hold_ball else observed]
 
     tracks = half["positions"][frames][:, present].swapaxes(0, 1)  # (players, 20, 2)
     return {

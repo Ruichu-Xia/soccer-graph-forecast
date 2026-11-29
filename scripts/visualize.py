@@ -1,0 +1,154 @@
+"""Write a page that plays a stretch of one validation half with each model's forecasts.
+
+Open the page in a browser. Each real player moves along their actual path, and each model's
+"ghost" of that player moves along the model's forecast. Forecasts longer than 2 s chain the
+model's 2 s forecasts, feeding in the real ball (see soccer_forecast/rollout.py).
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from soccer_forecast.data import (
+    FPS,
+    N_FUTURE,
+    N_OBSERVED,
+    SAMPLE_EVERY,
+    VAL_MATCHES,
+    cut_window,
+    load_half,
+    window_starts,
+)
+from soccer_forecast.metrics import summarize
+from soccer_forecast.model import Forecaster, fitted_line
+from soccer_forecast.rollout import CHUNK_FRAMES, roll_out
+
+OUTPUT_DIR = Path("outputs")
+TEMPLATE = Path(__file__).with_name("viewer.html")
+BASELINE = "Fitted line"
+DEFAULT_RUNS = [f"neighbors-{n}_ball-held_seed-0" for n in ("0", "4", "all")]
+MAX_RUNS = 3  # beyond three, line colors get hard to tell apart where paths overlap
+CHUNK_SECONDS = CHUNK_FRAMES // FPS
+
+
+def parse_args() -> argparse.Namespace:
+    """Read which runs to compare and which stretch of play to show."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs", nargs="+", default=DEFAULT_RUNS,
+                        help=f"run folders in outputs/ to compare, at most {MAX_RUNS}")
+    parser.add_argument("--seconds", type=int, default=4,
+                        help=f"how far ahead to forecast, a multiple of {CHUNK_SECONDS}")
+    parser.add_argument("--match", choices=VAL_MATCHES, default=VAL_MATCHES[0])
+    parser.add_argument("--half", choices=["1st", "2nd"], default="1st")
+    parser.add_argument("--start", type=float, default=10.0, help="minute of the half to start at")
+    parser.add_argument("--minutes", type=float, default=3.0)
+    parser.add_argument("--out", type=Path, default=OUTPUT_DIR / "viewer.html")
+    args = parser.parse_args()
+    if len(args.runs) > MAX_RUNS:
+        parser.error(f"compare at most {MAX_RUNS} runs at a time")
+    if args.seconds <= 0 or args.seconds % CHUNK_SECONDS:
+        parser.error(f"--seconds must be a positive multiple of {CHUNK_SECONDS}")
+    return args
+
+
+def label(config: dict) -> str:
+    """Name a run for the page from the same settings as its folder, e.g. "Nearest 4"."""
+    neighbors = config["neighbors"]
+    name = {"0": "No other players", "all": "Everyone"}.get(neighbors, f"Nearest {neighbors}")
+    if config["ball"] == "original":
+        name += ", original ball"
+    if config["seed"] != 0:
+        name += f", seed {config['seed']}"
+    return name
+
+
+def load_run(name: str) -> tuple[str, tuple[Forecaster, bool, int | None]]:
+    """Load one trained model with its label, ball version, and neighbor count."""
+    run_dir = OUTPUT_DIR / name
+    config = json.loads((run_dir / "config.json").read_text())
+    model = Forecaster(config["hidden_size"], config["rounds"])
+    model.load_state_dict(torch.load(run_dir / "model.pt", map_location="cpu"))
+    k = None if config["neighbors"] == "all" else int(config["neighbors"])
+    return label(config), (model.eval(), config["ball"] == "held", k)
+
+
+def rounded(values, decimals: int = 1) -> list:
+    """Round metres for the page, to 10 cm by default. NaN stays NaN, which is valid JavaScript."""
+    return np.round(np.asarray(values, dtype=np.float64), decimals).tolist()
+
+
+def error_every_chunk(errors: torch.Tensor, present: torch.Tensor, chunks: int) -> list[float]:
+    """Return the mean distance at the end of each 2 s forecast in the chain."""
+    ends = N_FUTURE * np.arange(1, chunks + 1) - 1
+    return [errors[:, end][present[:, end]].mean().item() for end in ends]
+
+
+def main() -> None:
+    """Run every model on each window of the stretch and write the page."""
+    args = parse_args()
+    chunks = args.seconds // CHUNK_SECONDS
+    steps = chunks * N_FUTURE
+    half = load_half(args.match, args.half)
+    runs = dict(load_run(name) for name in args.runs)
+    models = {BASELINE: (fitted_line, True, 0), **runs}
+
+    first, last = (int(minute * 60 * FPS) for minute in (args.start, args.start + args.minutes))
+    span = SAMPLE_EVERY * (N_OBSERVED + steps - 1)  # frames from a window's start to its end
+    starts = [s for s in window_starts(len(half["positions"]))
+              if first <= s < last and s + span < len(half["positions"])]
+
+    windows, all_errors = [], {name: [] for name in models}
+    for start in starts:
+        cut = cut_window(half, start, hold_ball=True, n_future=steps)
+        forecasts = {name: roll_out(predict, half, start, hold_ball, k, chunks)
+                     for name, (predict, hold_ball, k) in models.items()}
+        # Keep only windows every model can forecast, so all models are scored on the same ones.
+        if cut is None or any(forecast is None for forecast in forecasts.values()):
+            continue
+        present = torch.from_numpy(np.isfinite(cut["future"][..., 0]))
+        frames = start + SAMPLE_EVERY * np.arange(N_OBSERVED + steps)
+        window = {
+            "time": int(frames[N_OBSERVED - 1]) / FPS,
+            "team": cut["team"].tolist(),
+            "past": rounded(cut["history"]),
+            "future": rounded(cut["future"]),
+            "ball": rounded(half["ball"][frames]),  # the released track, shown for context
+            "forecasts": {}, "ade": {}, "player_ade": {},
+        }
+        for name, forecast in forecasts.items():
+            # Distances at missing samples become 0 here and are left out by `present`.
+            errors = torch.linalg.norm(torch.from_numpy(forecast - cut["future"]), dim=-1)
+            errors = errors.nan_to_num()
+            window["forecasts"][name] = rounded(forecast)
+            window["ade"][name] = summarize(errors, present)["ade"]
+            player_ade = (errors * present).sum(1) / present.sum(1)  # NaN for an unrecorded player
+            window["player_ade"][name] = rounded(player_ade, decimals=2)
+            all_errors[name].append((errors, present))
+        windows.append(window)
+
+    if not windows:
+        raise ValueError("no usable windows in that stretch; try another --start")
+    stretch = {name: [torch.cat(parts) for parts in zip(*pairs)]
+               for name, pairs in all_errors.items()}
+    stretch_ade = {name: summarize(*pair)["ade"] for name, pair in stretch.items()}
+    chunk_errors = {name: error_every_chunk(*pair, chunks) for name, pair in stretch.items()}
+    page = {"match": args.match, "half": args.half, "baseline": BASELINE, "runs": list(runs),
+            "names": list(models), "seconds": args.seconds, "chunk_seconds": CHUNK_SECONDS,
+            "steps": steps, "stretch_ade": stretch_ade, "chunk_errors": chunk_errors,
+            "windows": windows}
+    data = json.dumps(page, separators=(",", ":"))
+    args.out.write_text(TEMPLATE.read_text().replace("__DATA__", data))
+
+    print(f"wrote {args.out} with {len(windows)} windows, each forecasting {args.seconds} s")
+    marks = "".join(f"{(c + 1) * CHUNK_SECONDS:>5d} s" for c in range(chunks))
+    print(f"  {'error in metres at':20s}{marks}   ADE")
+    for name in models:
+        values = "".join(f"{error:7.2f}" for error in chunk_errors[name])
+        print(f"  {name:20s}{values} {stretch_ade[name]:5.2f}")
+
+
+if __name__ == "__main__":
+    main()

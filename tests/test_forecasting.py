@@ -5,9 +5,11 @@ import pytest
 import torch
 from torch_geometric.data import Batch
 
+from soccer_forecast.data import cut_window
 from soccer_forecast.graphs import nearest_neighbor_edges, to_graph
 from soccer_forecast.metrics import score_matches, summarize
 from soccer_forecast.model import FIT_DAMPING, Forecaster, fitted_line, keep_moving
+from soccer_forecast.rollout import roll_out
 
 
 def window() -> dict[str, np.ndarray]:
@@ -133,6 +135,27 @@ def test_players_read_the_ball():
     moved["ball"] = moved["ball"] + 10.0
     model = Forecaster(64, 2)
     assert not torch.allclose(model(batch_of(window(), k=0)), model(batch_of(moved, k=0)))
+
+
+def steady_half() -> dict[str, np.ndarray]:
+    """Build a 3-player half where every coordinate equals its frame number."""
+    frames = np.arange(200, dtype=np.float32)
+    return {
+        "positions": np.tile(frames[:, None, None], (1, 3, 2)),
+        "team": np.zeros(3, dtype=np.int8),
+        "goalkeeper": np.zeros(3, dtype=bool),
+        "ball": np.tile(frames[:, None], (1, 2)),
+        "event_frames": np.array([0]),
+    }
+
+
+def test_roll_out_continues_each_forecast_from_the_last():
+    """Chained keep-moving forecasts of steady players reproduce their real 6 s paths."""
+    half = steady_half()
+    chained = roll_out(keep_moving, half, start=0, hold_ball=True, k=0, chunks=3)
+    actual = cut_window(half, 0, hold_ball=True, n_future=30)["future"]
+    assert chained.shape == (3, 30, 2)
+    np.testing.assert_allclose(chained, actual)
 
 
 def test_forecaster_can_fit_one_batch():

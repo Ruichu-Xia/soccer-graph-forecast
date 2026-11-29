@@ -1,0 +1,350 @@
+<!doctype html>
+<!-- Template for scripts/visualize.py, which replaces __DATA__ and writes outputs/viewer.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forecast Viewer</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+    --pitch-line: #dcdbd4; --hairline: #e1e0d9;
+  }
+  body { margin: 0; padding: 16px; background: var(--page); color: var(--ink);
+         font: 13px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  .sub, .note, .legend { color: var(--ink-2); }
+  .sub { margin: 0 0 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .controls input[type=range] { width: min(240px, 60vw); }
+  .clock { font-variant-numeric: tabular-nums; min-width: 8em; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0; }
+  .legend svg { vertical-align: -2px; }
+  main { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  #pitch { flex: 1 1 600px; max-width: 1000px; min-width: 0; background: var(--surface);
+           border: 1px solid var(--hairline); border-radius: 6px; }
+  aside { flex: 1 1 300px; max-width: 440px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 5px 6px; border-bottom: 1px solid var(--hairline); text-align: left; }
+  th { color: var(--ink-2); font-weight: 500; }
+  td:first-child { white-space: nowrap; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  #pitch * { vector-effect: non-scaling-stroke; }
+  .field { fill: none; stroke: var(--pitch-line); stroke-width: 1; }
+  .trail { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .real-trail { stroke: var(--muted); }
+  .ball-trail { stroke: var(--ink); stroke-width: 1; }
+  .full { fill: none; stroke-width: 1.25; display: none; }
+  .real-full { stroke: var(--ink); }
+  #pitch.show-paths .full, .player.focus .full { display: inline; }
+  .ghost { fill-opacity: 0.35; stroke-width: 1.5; }
+  .team-0 { fill: var(--ink-2); stroke: var(--surface); stroke-width: 1.5; }
+  .team-1 { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+  .ball { fill: var(--ink); }
+  .player.faded { opacity: 0.15; }
+</style>
+</head>
+<body>
+<h1>Forecast viewer</h1>
+<p class="sub" id="subtitle"></p>
+
+<div class="controls">
+  <button id="play">Play</button>
+  <button id="prev" aria-label="Previous forecast">&larr;</button>
+  <input id="window" type="range" min="0" step="1" aria-label="Forecast">
+  <button id="next" aria-label="Next forecast">&rarr;</button>
+  <span class="clock" id="clock"></span>
+  <label>Forecast time <input id="step" type="range" min="0" step="0.05"></label>
+  <label><input id="paths" type="checkbox"> Full paths</label>
+  <label><input id="zoom" type="checkbox" checked> Zoom</label>
+</div>
+
+<div class="legend">
+  <span><svg width="14" height="14"><circle cx="7" cy="7" r="5" class="team-0"/></svg>
+    <svg width="14" height="14"><circle cx="7" cy="7" r="5" class="team-1"/></svg> real players</span>
+  <span><svg width="14" height="14"><circle cx="7" cy="7" r="5" class="ghost" fill="#2a78d6"
+    stroke="#2a78d6"/></svg> ghost: a model's forecast of that player</span>
+  <span><svg width="10" height="10"><circle cx="5" cy="5" r="3" class="ball"/></svg> ball</span>
+  <span>trails show the last 1 s</span>
+</div>
+
+<main>
+  <svg id="pitch" viewBox="-55 -36.5 110 73" role="img"
+       aria-label="Pitch where real players and each model's forecast ghosts move over time"></svg>
+  <aside>
+    <table>
+      <thead><tr id="head"><th>Model</th><th class="num">This forecast</th>
+        <th class="num">All</th></tr></thead>
+      <tbody id="models"></tbody>
+    </table>
+    <p class="note">Average error in metres (ADE) for this forecast and for all forecasts in the
+      stretch, then the error of all forecasts at each 2 s mark.</p>
+    <div id="player-info"><p class="note">Hover a player to see their full paths and each model's
+      error for them.</p></div>
+    <p class="note">The model forecasts 2 s at a time. Longer forecasts are chained: every 2 s, the
+      model reads its own forecast as the players' past, plus the real ball.</p>
+  </aside>
+</main>
+
+<script>
+const DATA = __DATA__;  // written by scripts/visualize.py; missing positions are NaN
+const RUN_COLORS = ["#2a78d6", "#eb6834", "#1baf7a"];  // fixed order, one per compared run
+const BASELINE_COLOR = "#898781";
+const NOW = 9;  // index of the last observed sample in every track
+const STEPS = DATA.steps;  // future samples, 0.2 s apart
+const TRAIL = 5;  // samples of trail behind each dot: 1 s
+const HOLD = 2;  // while playing, pause this many samples at the end of a forecast
+const SVG_NS = "http://www.w3.org/2000/svg";
+const FULL_VIEW = { x: -55, y: -36.5, width: 110, height: 73 };  // metres: the pitch plus a margin
+const ZOOM_MARGIN = 4;  // metres around the players when zoomed
+
+const pitch = document.getElementById("pitch");
+const windowInput = document.getElementById("window");
+const stepInput = document.getElementById("step");
+const playButton = document.getElementById("play");
+const playerInfo = document.getElementById("player-info");
+const hoverHint = playerInfo.innerHTML;
+const windowAde = {};  // model name -> table cell
+const state = { window: 0, step: 0, playing: false, shown: new Set(DATA.runs) };
+let layer, movers = [], lastTime = null;
+
+function colorOf(name) {
+  return name === DATA.baseline ? BASELINE_COLOR : RUN_COLORS[DATA.runs.indexOf(name)];
+}
+
+function lineStyle(name) {
+  return { stroke: colorOf(name), "stroke-dasharray": name === DATA.baseline ? "4 4" : "none" };
+}
+
+function add(tag, attrs, parent) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  parent.appendChild(node);
+  return node;
+}
+
+function pathData(points) {
+  // Lift the pen wherever a position is missing.
+  let d = "", penDown = false;
+  for (const [x, y] of points) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) { penDown = false; continue; }
+    d += `${penDown ? "L" : "M"}${x} ${y}`;
+    penDown = true;
+  }
+  return d;
+}
+
+function positionAt(track, index) {
+  // Move linearly between the 0.2 s samples so playback is smooth.
+  index = Math.min(index, track.length - 1);
+  const i = Math.min(Math.floor(index), track.length - 2), f = index - i;
+  const [a, b] = [track[i], track[i + 1]];
+  return [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])];
+}
+
+function between(track, from, to) {
+  // The part of a track between two fractional indices.
+  const inner = [];
+  for (let i = Math.floor(from) + 1; i < to; i++) inner.push(track[i]);
+  return [positionAt(track, from), ...inner, positionAt(track, to)];
+}
+
+function clock(seconds) {
+  const s = Math.floor(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function metres(value) {
+  return Number.isFinite(value) ? value.toFixed(2) : "–";
+}
+
+function fitView(points) {
+  // Zoom to every track, keeping the pitch's shape so the page layout does not jump.
+  if (!document.getElementById("zoom").checked) return FULL_VIEW;
+  const known = points.filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
+  const xs = known.map((p) => p[0]), ys = known.map((p) => p[1]);
+  const aspect = FULL_VIEW.width / FULL_VIEW.height;
+  const width = Math.max(Math.max(...xs) - Math.min(...xs) + 2 * ZOOM_MARGIN,
+                         (Math.max(...ys) - Math.min(...ys) + 2 * ZOOM_MARGIN) * aspect);
+  const x = (Math.max(...xs) + Math.min(...xs) - width) / 2;
+  const y = (Math.max(...ys) + Math.min(...ys) - width / aspect) / 2;
+  return { x, y, width, height: width / aspect };
+}
+
+function drawField() {
+  // A 105 x 68 m pitch centred on the origin, in the data's own coordinates.
+  const field = add("g", { class: "field" }, pitch);
+  add("rect", { x: -52.5, y: -34, width: 105, height: 68 }, field);
+  add("line", { x1: 0, y1: -34, x2: 0, y2: 34 }, field);
+  add("circle", { cx: 0, cy: 0, r: 9.15 }, field);
+  for (const side of [-1, 1]) {
+    add("rect", { x: side < 0 ? -52.5 : 36, y: -20.16, width: 16.5, height: 40.32 }, field);
+    add("rect", { x: side < 0 ? -52.5 : 47, y: -9.16, width: 5.5, height: 18.32 }, field);
+  }
+  layer = add("g", {}, pitch);
+}
+
+function buildTable() {
+  const head = document.getElementById("head");
+  DATA.chunk_errors[DATA.baseline].forEach((_, c) => {
+    head.insertAdjacentHTML("beforeend", `<th class="num">${(c + 1) * DATA.chunk_seconds} s</th>`);
+  });
+  const body = document.getElementById("models");
+  for (const name of DATA.names) {
+    const row = body.insertRow();
+    const style = lineStyle(name);
+    const marks = DATA.chunk_errors[name].map((e) => `<td class="num">${metres(e)}</td>`).join("");
+    row.innerHTML = `<td><label><input type="checkbox" ${state.shown.has(name) ? "checked" : ""}>
+        <svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="${style.stroke}"
+          stroke-width="2.5" stroke-dasharray="${style["stroke-dasharray"]}"/></svg>
+        ${name}</label></td>
+      <td class="num"></td><td class="num">${metres(DATA.stretch_ade[name])}</td>${marks}`;
+    windowAde[name] = row.cells[1];
+    row.querySelector("input").addEventListener("change", (event) => {
+      event.target.checked ? state.shown.add(name) : state.shown.delete(name);
+      drawWindow();
+    });
+  }
+}
+
+function drawWindow() {
+  const w = DATA.windows[state.window];
+  layer.replaceChildren();
+  playerInfo.innerHTML = hoverHint;  // players are numbered per window, so a hover does not carry over
+  movers = [];
+  const shown = DATA.names.filter((name) => state.shown.has(name));
+  const view = fitView([...w.past.flat(), ...w.future.flat(),
+                        ...shown.flatMap((name) => w.forecasts[name].flat())]);
+  pitch.setAttribute("viewBox", `${view.x} ${view.y} ${view.width} ${view.height}`);
+  // Metres per screen pixel, so dots keep the same size at any zoom.
+  const pixel = view.width / pitch.getBoundingClientRect().width;
+
+  w.team.forEach((team, i) => {
+    // Each track is the past 2 s followed by a future, actual or forecast; NOW is shared.
+    const player = add("g", { class: "player" }, layer);
+    const ghosts = shown.map((name) => {
+      const track = [...w.past[i], ...w.forecasts[name][i]];
+      add("path", { d: pathData(track.slice(NOW)), class: "full", ...lineStyle(name) }, player);
+      const trail = add("path", { class: "trail", ...lineStyle(name) }, player);
+      return { track, trail, from: NOW, color: colorOf(name) };
+    });
+    const actual = [...w.past[i], ...w.future[i]];
+    add("path", { d: pathData(actual), class: "full real-full" }, player);
+    const real = { track: actual, from: 0, trail: add("path", { class: "trail real-trail" }, player) };
+    for (const ghost of ghosts) {
+      ghost.dot = add("circle", { r: 6 * pixel, class: "ghost", fill: ghost.color,
+                                  stroke: ghost.color }, player);
+    }
+    real.dot = add("circle", { r: 6 * pixel, class: `team-${team}` }, player);
+    movers.push(...ghosts, real);
+    player.addEventListener("mouseenter", () => focusPlayer(i));
+    player.addEventListener("mouseleave", () => focusPlayer(null));
+  });
+  movers.push({ track: w.ball, from: 0, trail: add("path", { class: "trail ball-trail" }, layer),
+                dot: add("circle", { r: 3.5 * pixel, class: "ball" }, layer) });
+
+  for (const name of DATA.names) windowAde[name].textContent = metres(w.ade[name]);
+  windowInput.value = state.window;
+  moveAll();
+}
+
+function moveAll() {
+  const step = Math.min(state.step, STEPS);
+  const index = NOW + step;
+  for (const { track, from, trail, dot } of movers) {
+    const [x, y] = positionAt(track, index);
+    const known = Number.isFinite(x) && Number.isFinite(y);
+    dot.setAttribute("visibility", known ? "visible" : "hidden");
+    if (known) { dot.setAttribute("cx", x); dot.setAttribute("cy", y); }
+    trail.setAttribute("d", pathData(between(track, Math.max(from, index - TRAIL), index)));
+  }
+  stepInput.value = step;
+  const w = DATA.windows[state.window];
+  document.getElementById("clock").textContent = `${clock(w.time)} + ${(step * 0.2).toFixed(1)} s`;
+}
+
+function focusPlayer(i) {
+  layer.querySelectorAll(".player").forEach((g, j) => {
+    g.classList.toggle("focus", j === i);
+    g.classList.toggle("faded", i !== null && j !== i);
+  });
+  if (i === null) { playerInfo.innerHTML = hoverHint; return; }
+  const w = DATA.windows[state.window];
+  const team = w.team[i] === 0 ? "left" : "right";
+  const rows = DATA.names.map((name) =>
+    `<tr><td>${name}</td><td class="num">${metres(w.player_ade[name][i])}</td></tr>`).join("");
+  playerInfo.innerHTML = `<table><thead><tr><th>This player (${team} team)</th>
+    <th class="num">ADE</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function goTo(index) {
+  state.window = Math.max(0, Math.min(DATA.windows.length - 1, index));
+  drawWindow();
+}
+
+function nextForecast() {
+  // Jump ahead a whole forecast, so match time keeps moving forward while playing.
+  const target = DATA.windows[state.window].time + DATA.seconds;
+  return DATA.windows.findIndex((w) => w.time >= target);
+}
+
+function setPlaying(playing) {
+  state.playing = playing;
+  playButton.textContent = playing ? "Pause" : "Play";
+  if (!playing) return;
+  if (state.step >= STEPS) {  // start the next forecast instead of replaying a finished one
+    state.step = 0;
+    goTo(Math.max(nextForecast(), 0));  // wrap to the start after the last forecast
+  }
+  lastTime = null;
+  requestAnimationFrame(tick);
+}
+
+function tick(time) {
+  if (!state.playing) return;
+  if (lastTime !== null) state.step += (time - lastTime) / 200;  // real time: one step per 0.2 s
+  lastTime = time;
+  if (state.step >= STEPS + HOLD) {
+    const next = nextForecast();
+    if (next === -1) { state.step = STEPS; setPlaying(false); return; }
+    state.step = 0;
+    goTo(next);
+  } else {
+    moveAll();
+  }
+  requestAnimationFrame(tick);
+}
+
+windowInput.max = DATA.windows.length - 1;
+stepInput.max = STEPS;
+windowInput.addEventListener("input", () => goTo(Number(windowInput.value)));
+stepInput.addEventListener("input", () => { state.step = Number(stepInput.value); moveAll(); });
+document.getElementById("prev").addEventListener("click", () => goTo(state.window - 1));
+document.getElementById("next").addEventListener("click", () => goTo(state.window + 1));
+document.getElementById("zoom").addEventListener("change", drawWindow);
+document.getElementById("paths").addEventListener("change", (event) => {
+  pitch.classList.toggle("show-paths", event.target.checked);
+});
+playButton.addEventListener("click", () => setPlaying(!state.playing));
+document.addEventListener("keydown", (event) => {
+  if (event.key === " " && event.target.tagName === "BUTTON") return;  // the button handles it
+  if (event.key === "ArrowRight") goTo(state.window + 1);
+  else if (event.key === "ArrowLeft") goTo(state.window - 1);
+  else if (event.key === " ") setPlaying(!state.playing);
+  else return;
+  event.preventDefault();
+});
+
+const windows = DATA.windows;
+document.getElementById("subtitle").textContent =
+  `Match ${DATA.match}, ${DATA.half} half, ${clock(windows[0].time)} to ` +
+  `${clock(windows[windows.length - 1].time)}. A forecast every second, each ${DATA.seconds} s ` +
+  `ahead. Keys: arrows change forecast, space plays.`;
+drawField();
+buildTable();
+drawWindow();
+</script>
+</body>
+</html>

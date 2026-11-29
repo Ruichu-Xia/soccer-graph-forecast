@@ -86,17 +86,20 @@ def window_starts(n_frames: int) -> np.ndarray:
     return np.arange(0, n_frames - WINDOW_FRAMES + 1, FPS)
 
 
-def cut_window(half: dict[str, np.ndarray], start: int, hold_ball: bool) -> dict | None:
+def cut_window(
+    half: dict[str, np.ndarray], start: int, hold_ball: bool, n_future: int = N_FUTURE
+) -> dict | None:
     """Cut one window at 5 Hz, or return None if it has no usable players or ball.
 
     Players are those with a position at the last observed frame. Their positions are NaN at
-    any other frame where they have no record.
+    any other frame where they have no record. The model forecasts N_FUTURE samples; a longer
+    n_future is for scoring chained forecasts.
 
     The released ball track moves in straight lines toward the next event, so its positions
     after the latest event depend on the future. With hold_ball, the ball stays where it was
     at the latest event instead.
     """
-    frames = start + SAMPLE_EVERY * np.arange(N_OBSERVED + N_FUTURE)
+    frames = start + SAMPLE_EVERY * np.arange(N_OBSERVED + n_future)
     observed = frames[:N_OBSERVED]
     now = observed[-1]
 

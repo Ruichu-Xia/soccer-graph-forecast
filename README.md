@@ -4,8 +4,9 @@ Forecasting soccer player movement with graph neural networks on
 [SoccerTrack v2](https://huggingface.co/datasets/atomscott/soccertrack-v2).
 
 Given the last 2 seconds of every player and the ball, the model predicts where each
-player will be over the next 2 seconds. We compare models where each player gets
-messages only from nearby players against models where each player hears from everyone.
+player will be over the next 2 seconds. We ask which other players a forecast needs (none,
+the nearest few, or everyone), and use the trained model for what-if analysis: move one
+player and see whose forecasts change.
 
 ## Setup
 
@@ -29,7 +30,8 @@ uv run python scripts/prepare_data.py  # turn the raw files into data/processed/
 ```bash
 uv run python scripts/evaluate.py  # score the simple baselines
 uv run python scripts/train.py --neighbors 4 --ball held  # train one version
-scripts/run_milestone.sh  # train every version in the milestone
+scripts/run_study.sh  # train every graph size and ball version with 3 seeds
+uv run python scripts/results.py  # each version's scores, averaged over seeds
 uv run python scripts/visualize.py  # compare saved models in outputs/viewer.html
 ```
 

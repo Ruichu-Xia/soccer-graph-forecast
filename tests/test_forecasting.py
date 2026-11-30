@@ -1,4 +1,4 @@
-"""Tests for graph building, baselines, scoring, and the model."""
+"""Tests for graph building, baselines, scoring, the model, and the what-if analysis."""
 
 import numpy as np
 import pytest
@@ -10,6 +10,7 @@ from soccer_forecast.graphs import nearest_neighbor_edges, to_graph
 from soccer_forecast.metrics import score_matches, summarize
 from soccer_forecast.model import FIT_DAMPING, Forecaster, fitted_line, keep_moving
 from soccer_forecast.rollout import roll_out
+from soccer_forecast.what_if import groups_to_move, influence, moved
 
 
 def window() -> dict[str, np.ndarray]:
@@ -127,6 +128,32 @@ def test_everyone_edges_let_players_affect_each_other():
     before = model(batch_of(window(), k=None))
     after = model(batch_of(moved_other_player(window()), k=None))
     assert not torch.allclose(before[0], after[0])
+
+
+def test_what_if_without_edges_changes_only_the_movers_forecast():
+    """With no edges, moving a player changes their own forecast and no one else's, exactly."""
+    groups = groups_to_move(window()["team"], "player")
+    shift, follow = influence(Forecaster(16, 2), window(), k=0, move=1.0, groups=groups)
+    others = ~torch.eye(4, dtype=torch.bool)
+    assert (shift[others] == 0).all() and (follow[others] == 0).all()
+    assert (shift.diagonal() > 0).all()
+
+
+def test_what_if_with_everyone_changes_every_forecast():
+    """With every player connected, moving any player changes every other forecast."""
+    groups = groups_to_move(window()["team"], "player")
+    shift, _ = influence(Forecaster(16, 2), window(), k=None, move=1.0, groups=groups)
+    assert (shift[~torch.eye(4, dtype=torch.bool)] > 0).all()
+
+
+def test_team_groups_move_every_player_of_one_team_together():
+    """Each team is one group, and moving a group shifts exactly its players' paths."""
+    groups = groups_to_move(np.array([0, 1, 0, 1]), "team")
+    assert [movers.tolist() for movers in groups] == [[0, 2], [1, 3]]
+    data = window()
+    shifted = moved(data, groups[0], np.array([2.0, -1.0], dtype=np.float32))
+    assert (shifted["history"][[0, 2]] - data["history"][[0, 2]] == [2.0, -1.0]).all()
+    assert (shifted["history"][[1, 3]] == data["history"][[1, 3]]).all()
 
 
 def test_players_read_the_ball():

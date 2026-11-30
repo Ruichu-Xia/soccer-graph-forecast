@@ -33,6 +33,7 @@ uv run python scripts/train.py --neighbors 4 --ball held  # train one version
 scripts/run_study.sh  # train every graph size and ball version with 3 seeds
 uv run python scripts/results.py  # each version's scores, averaged over seeds
 uv run python scripts/visualize.py  # compare saved models in outputs/viewer.html
+uv run python scripts/what_if.py --run neighbors-all_ball-held_seed-0  # who reacts to whom
 ```
 
 Each training run saves its settings, best scores, and model to `outputs/`. The viewer plays
@@ -40,6 +41,11 @@ a few minutes of a validation match: each real player moves along their actual p
 model's ghost of that player follows its forecast. Forecasts longer than 2 seconds (`--seconds`,
 default 4) chain the model's 2-second forecasts and feed in the real ball. Pick up to three runs
 with `--runs` and the stretch with `--match`, `--half`, `--start`, and `--minutes`.
+
+The what-if analysis moves each player's observed path (`--group player`) or each whole team's
+(`--group team`) by `--move` metres (default 1) in four directions and records how much every
+other player's forecast changes, by distance, team, and whether the moved group holds the
+player nearest the ball.
 
 ## Tests
 

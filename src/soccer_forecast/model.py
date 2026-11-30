@@ -5,6 +5,9 @@ exchange messages along the graph's edges. The ball never reads from players, so
 carry information from one player to another.
 """
 
+import json
+from pathlib import Path
+
 import torch
 from torch import nn
 from torch_geometric.nn import MessagePassing
@@ -144,3 +147,11 @@ class Forecaster(nn.Module):
         for messages in self.rounds:
             h = messages(h, batch.edge_index, edge_attr)
         return self.decoder(h).view(-1, N_FUTURE, 2) * DISTANCE_SCALE
+
+
+def load_trained(run_dir: Path) -> tuple[Forecaster, dict]:
+    """Load a trained model, ready for evaluation on the CPU, and the settings it trained with."""
+    config = json.loads((run_dir / "config.json").read_text())
+    model = Forecaster(config["hidden_size"], config["rounds"])
+    model.load_state_dict(torch.load(run_dir / "model.pt", map_location="cpu"))
+    return model.eval(), config

@@ -24,7 +24,7 @@ from soccer_forecast.data import (
 )
 from soccer_forecast.graphs import neighbor_count
 from soccer_forecast.metrics import summarize
-from soccer_forecast.model import Forecaster, fitted_line
+from soccer_forecast.model import Forecaster, fitted_line, load_trained
 from soccer_forecast.rollout import CHUNK_FRAMES, roll_out
 
 OUTPUT_DIR = Path("outputs")
@@ -69,12 +69,9 @@ def label(run: str, config: dict) -> str:
 
 def load_run(name: str) -> tuple[str, tuple[Forecaster, bool, int | None]]:
     """Load one trained model with its label, ball version, and neighbor count."""
-    run_dir = OUTPUT_DIR / name
-    config = json.loads((run_dir / "config.json").read_text())
-    model = Forecaster(config["hidden_size"], config["rounds"])
-    model.load_state_dict(torch.load(run_dir / "model.pt", map_location="cpu"))
+    model, config = load_trained(OUTPUT_DIR / name)
     k = neighbor_count(config["neighbors"])
-    return label(name, config), (model.eval(), config["ball"] == "held", k)
+    return label(name, config), (model, config["ball"] == "held", k)
 
 
 def rounded(values, decimals: int = 1) -> list:

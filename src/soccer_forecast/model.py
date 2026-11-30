@@ -119,23 +119,40 @@ class PlayerMessages(MessagePassing):
 
 
 class Forecaster(nn.Module):
-    """Predict each player's displacement over the next 10 frames.
+    """Predict each player's displacement over the next 10 frames, as one or several paths.
 
     Which version this is, no other players, nearest players, or everyone, is decided only by
-    the edges in the batch.
+    the edges in the batch. With several paths, each path also gets a score, and the softmax of
+    the scores is how likely the model thinks each path is.
     """
 
-    def __init__(self, size: int, rounds: int) -> None:
+    def __init__(self, size: int, rounds: int, paths: int = 1) -> None:
         """Create the encoders, the message-passing rounds, and the decoder."""
         super().__init__()
+        self.paths = paths
         self.player_encoder = nn.GRU(PLAYER_FEATURES, size, batch_first=True)
         self.ball_encoder = nn.GRU(BALL_FEATURES, size, batch_first=True)
         self.read_ball = mlp(2 * size + TO_BALL_FEATURES, size, size)
         self.rounds = nn.ModuleList(PlayerMessages(size) for _ in range(rounds))
-        self.decoder = mlp(size, size, 2 * N_FUTURE)
+        self.decoder = mlp(size, size, paths * 2 * N_FUTURE)
+        # One path needs no score, and leaving it out keeps one-path checkpoints loadable.
+        self.path_scores = nn.Linear(size, paths) if paths > 1 else None
 
     def forward(self, batch) -> torch.Tensor:
-        """Return predicted displacements in metres, (players, 10, 2)."""
+        """Return the most likely path's displacements in metres, (players, 10, 2)."""
+        paths, scores = self.forward_paths(batch)
+        return paths[torch.arange(len(paths)), scores.argmax(dim=1)]
+
+    def forward_paths(self, batch) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return every path in metres, (players, paths, 10, 2), and their scores, (players, paths)."""
+        h = self.encode(batch)
+        paths = self.decoder(h).view(-1, self.paths, N_FUTURE, 2) * DISTANCE_SCALE
+        if self.path_scores is None:
+            return paths, h.new_zeros(len(h), 1)
+        return paths, self.path_scores(h)
+
+    def encode(self, batch) -> torch.Tensor:
+        """Summarise each player's history, the ball, and the messages heard, (players, size)."""
         _, h = self.player_encoder(player_features(batch))
         _, h_ball = self.ball_encoder(ball_features(batch))
         h, h_ball = h[0], h_ball[0][batch.batch]  # one ball state per player
@@ -146,12 +163,33 @@ class Forecaster(nn.Module):
         edge_attr = edge_features(batch)
         for messages in self.rounds:
             h = messages(h, batch.edge_index, edge_attr)
-        return self.decoder(h).view(-1, N_FUTURE, 2) * DISTANCE_SCALE
+        return h
+
+
+def path_loss(model: Forecaster, batch, loss: str) -> torch.Tensor:
+    """Train the path closest to the real future, and train the scores to pick it.
+
+    A path's error is its distance ("distance") or squared distance ("squared") from the real
+    position, summed over recorded future frames and averaged per recorded frame. Training only
+    the closest path lets each path commit to one option instead of averaging them. With one
+    path this is the plain mean (squared) distance.
+    """
+    paths, scores = model.forward_paths(batch)
+    distance = (paths - batch.y[:, None]).norm(dim=-1)  # (players, paths, 10)
+    if loss == "squared":
+        distance = distance.pow(2)
+    present = batch.y_present[:, None]  # (players, 1, 10)
+    totals = (distance * present).sum(dim=-1)  # (players, paths)
+    closest = totals.argmin(dim=1)
+    has_future = present.any(dim=-1)[:, 0]
+    error = totals.gather(1, closest[:, None]).sum() / present.sum()
+    return error + nn.functional.cross_entropy(scores[has_future], closest[has_future])
 
 
 def load_trained(run_dir: Path) -> tuple[Forecaster, dict]:
     """Load a trained model, ready for evaluation on the CPU, and the settings it trained with."""
     config = json.loads((run_dir / "config.json").read_text())
-    model = Forecaster(config["hidden_size"], config["rounds"])
+    # Runs from before --paths existed forecast one path.
+    model = Forecaster(config["hidden_size"], config["rounds"], config.get("paths", 1))
     model.load_state_dict(torch.load(run_dir / "model.pt", map_location="cpu"))
     return model.eval(), config

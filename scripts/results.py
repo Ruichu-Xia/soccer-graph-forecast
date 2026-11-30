@@ -27,12 +27,15 @@ def main() -> None:
 
     width = max(len(version) for version in groups)
     matches = "".join(f"  {'ADE ' + match:>10s}" for match in VAL_MATCHES)
-    print(f"{'version':{width}s}  seeds  {'ADE':13s}  {'FDE':13s}{matches}")
+    print(f"{'version':{width}s}  seeds  {'ADE':13s}  {'FDE':13s}  travel{matches}")
     for version, runs in groups.items():
         ade = spread([run["all"]["ade"] for run in runs])
         fde = spread([run["all"]["fde"] for run in runs])
+        # Runs from before travel was measured have none.
+        travel = [run["all"]["travel"] for run in runs if "travel" in run["all"]]
+        travel = f"{np.mean(travel):6.2f}" if travel else f"{'-':>6s}"
         by_match = "".join(f"  {np.mean([run[m]['ade'] for run in runs]):10.3f}" for m in VAL_MATCHES)
-        print(f"{version:{width}s}  {len(runs):5d}  {ade:13s}  {fde:13s}{by_match}")
+        print(f"{version:{width}s}  {len(runs):5d}  {ade:13s}  {fde:13s}  {travel}{by_match}")
 
 
 if __name__ == "__main__":

@@ -10,8 +10,8 @@ from torch_geometric.loader import DataLoader
 
 from soccer_forecast.data import TRAIN_MATCHES, VAL_MATCHES
 from soccer_forecast.graphs import load_graphs, neighbor_count
-from soccer_forecast.metrics import score_matches
-from soccer_forecast.model import Forecaster
+from soccer_forecast.metrics import path_stats, score_matches
+from soccer_forecast.model import Forecaster, path_loss
 
 OUTPUT_DIR = Path("outputs")
 NAMED_SETTINGS = ("neighbors", "ball", "seed")  # always in a run's name
@@ -32,6 +32,9 @@ def parse_args() -> tuple[argparse.Namespace, str]:
     parser.add_argument("--learning-rate", type=float, default=1e-3)
     parser.add_argument("--hidden-size", type=int, default=64)
     parser.add_argument("--rounds", type=int, default=2)
+    parser.add_argument("--paths", type=int, default=1, help="paths forecast per player")
+    parser.add_argument("--loss", choices=["squared", "distance"], default="squared",
+                        help="train on squared distance or distance from the real position")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
     changed = [f"{key.replace('_', '-')}-{value}" for key, value in vars(args).items()
@@ -48,13 +51,12 @@ def git_commit() -> str:
     return result.stdout.strip()
 
 
-def train_one_epoch(model, loader, optimizer, device: str) -> float:
-    """Update the model once on every batch and return the mean squared error in metres."""
+def train_one_epoch(model, loader, optimizer, device: str, loss_name: str) -> float:
+    """Update the model once on every batch and return the mean training loss."""
     losses = []
     for batch in loader:
         batch = batch.to(device)
-        errors = (model(batch) - batch.y).pow(2).sum(dim=-1)
-        loss = errors[batch.y_present].mean()
+        loss = path_loss(model, batch, loss_name)
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
@@ -81,7 +83,7 @@ def main() -> None:
     val_graphs = {m: load_graphs([m], k, hold_ball) for m in VAL_MATCHES}
     loader = DataLoader(train_graphs, batch_size=args.batch_size, shuffle=True)
 
-    model = Forecaster(args.hidden_size, args.rounds).to(device)
+    model = Forecaster(args.hidden_size, args.rounds, args.paths).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate)
 
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -89,12 +91,18 @@ def main() -> None:
 
     best = None
     for epoch in range(1, args.epochs + 1):
-        train_loss = train_one_epoch(model, loader, optimizer, device)
+        train_loss = train_one_epoch(model, loader, optimizer, device, args.loss)
         results = score_matches(model, val_graphs, device)
         print(f"epoch {epoch:3d}  train loss {train_loss:.3f}  "
-              f"val ADE {results['all']['ade']:.3f}  FDE {results['all']['fde']:.3f}", flush=True)
+              f"val ADE {results['all']['ade']:.3f}  FDE {results['all']['fde']:.3f}  "
+              f"travel {results['all']['travel']:.2f}", flush=True)
         if best is None or results["all"]["ade"] < best["all"]["ade"]:
             best = {**results, "epoch": epoch}
+            if args.paths > 1:
+                all_val = [graph for graphs in val_graphs.values() for graph in graphs]
+                best["paths"] = path_stats(model, all_val, device)
+                print(f"           best of paths ADE {best['paths']['min_ade']:.3f}  "
+                      f"most likely is closest {best['paths']['likely_is_closest']:.2f}")
             torch.save(model.state_dict(), run_dir / "model.pt")
             (run_dir / "metrics.json").write_text(json.dumps(best, indent=2))
 

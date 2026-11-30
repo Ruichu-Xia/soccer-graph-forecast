@@ -1,5 +1,7 @@
 """Tests for graph building, baselines, scoring, the model, and the what-if analysis."""
 
+import math
+
 import numpy as np
 import pytest
 import torch
@@ -7,8 +9,8 @@ from torch_geometric.data import Batch
 
 from soccer_forecast.data import cut_window
 from soccer_forecast.graphs import nearest_neighbor_edges, to_graph
-from soccer_forecast.metrics import score_matches, summarize
-from soccer_forecast.model import FIT_DAMPING, Forecaster, fitted_line, keep_moving
+from soccer_forecast.metrics import path_stats, score, score_matches, summarize
+from soccer_forecast.model import FIT_DAMPING, Forecaster, fitted_line, keep_moving, path_loss
 from soccer_forecast.rollout import roll_out
 from soccer_forecast.what_if import groups_to_move, influence, moved
 
@@ -106,7 +108,72 @@ def test_score_matches_reports_each_match_and_all():
     """A perfect forecast scores zero for each match and overall."""
     graphs = {"a": [to_graph(window(), k=0)], "b": [to_graph(window(), k=0)]}
     results = score_matches(lambda batch: batch.y, graphs, device="cpu")
-    assert results == {name: {"ade": 0.0, "fde": 0.0} for name in ("a", "b", "all")}
+    perfect = {"ade": 0.0, "fde": 0.0, "travel": 1.0}
+    assert results == {name: perfect for name in ("a", "b", "all")}
+
+
+def test_travel_measures_how_far_forecasts_go():
+    """A forecast that goes half as far as the real path has travel 0.5."""
+    batch = batch_of(window(), k=0)
+    assert score(batch.y / 2, batch.y, batch.y_present)["travel"] == pytest.approx(0.5)
+
+
+class FixedPaths:
+    """Stand-in model that returns given paths and scores."""
+
+    def __init__(self, paths: torch.Tensor, scores: torch.Tensor) -> None:
+        """Keep the paths, (players, paths, 10, 2), and scores, (players, paths)."""
+        self.paths, self.scores = paths, scores
+
+    def forward_paths(self, batch) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return the stored paths and scores."""
+        return self.paths, self.scores
+
+
+def two_paths(batch, near: float, far: float) -> torch.Tensor:
+    """Return two paths per player, offset along x from the real future by near and far."""
+    offsets = torch.tensor([near, far])[None, :, None, None] * torch.tensor([1.0, 0.0])
+    return (batch.y[:, None] + offsets).requires_grad_()
+
+
+def test_path_loss_trains_only_the_closest_path_and_its_score():
+    """The error comes from the closest path alone, and the scores learn to pick it."""
+    batch = batch_of(window(), k=0)
+    paths = two_paths(batch, near=1.0, far=5.0)
+    scores = torch.zeros(len(batch.y), 2, requires_grad=True)
+    loss = path_loss(FixedPaths(paths, scores), batch, "distance")
+    assert loss.item() == pytest.approx(1.0 + math.log(2))  # 1 m error, plus even odds
+    loss.backward()
+    assert (paths.grad[:, 1] == 0).all() and (paths.grad[:, 0] != 0).any()
+    assert (scores.grad[:, 0] < 0).all()  # descending the loss raises the closest path's score
+
+
+def test_one_path_squared_loss_is_the_mean_squared_error():
+    """With one path, the loss is the plain mean squared distance over recorded frames."""
+    batch = batch_of(window(), k=2)
+    model = Forecaster(16, 2)
+    errors = (model(batch) - batch.y).pow(2).sum(dim=-1)[batch.y_present]
+    assert path_loss(model, batch, "squared").item() == pytest.approx(errors.mean().item())
+
+
+def test_forecast_is_the_most_likely_path():
+    """A several-path model's forecast is the path with the highest score."""
+    batch = batch_of(window(), k=2)
+    model = Forecaster(16, 2, paths=3)
+    paths, scores = model.forward_paths(batch)
+    assert torch.equal(model(batch), paths[torch.arange(len(paths)), scores.argmax(dim=1)])
+
+
+def test_path_stats_scores_the_closest_and_the_most_likely_path():
+    """Best-of-paths error uses the closest path, whatever the scores say."""
+    batch = batch_of(window(), k=0)
+    paths = two_paths(batch, near=1.0, far=5.0).detach()
+    scores = torch.tensor([0.0, 1.0]).expand(len(batch.y), 2)  # the far path looks likelier
+    graphs = batch.to_data_list()
+    stats = path_stats(FixedPaths(paths, scores), graphs, device="cpu")
+    assert stats["min_ade"] == pytest.approx(1.0) and stats["min_fde"] == pytest.approx(1.0)
+    assert stats["likely_is_closest"] == 0.0
+    assert stats["path_usage"] == [1.0, 0.0]
 
 
 def test_forecaster_output_shape():

@@ -9,7 +9,7 @@ import torch
 from torch_geometric.loader import DataLoader
 
 from soccer_forecast.data import TRAIN_MATCHES, VAL_MATCHES
-from soccer_forecast.graphs import load_graphs, neighbor_count
+from soccer_forecast.graphs import load_graphs, mirror, neighbor_count
 from soccer_forecast.metrics import path_stats, score_matches
 from soccer_forecast.model import Forecaster, path_loss
 
@@ -35,6 +35,8 @@ def parse_args() -> tuple[argparse.Namespace, str]:
     parser.add_argument("--paths", type=int, default=1, help="paths forecast per player")
     parser.add_argument("--loss", choices=["squared", "distance"], default="squared",
                         help="train on squared distance or distance from the real position")
+    parser.add_argument("--mirror", action="store_true",
+                        help="flip half the training batches top to bottom")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
     changed = [f"{key.replace('_', '-')}-{value}" for key, value in vars(args).items()
@@ -51,11 +53,13 @@ def git_commit() -> str:
     return result.stdout.strip()
 
 
-def train_one_epoch(model, loader, optimizer, device: str, loss_name: str) -> float:
+def train_one_epoch(model, loader, optimizer, device: str, loss_name: str, flip: bool) -> float:
     """Update the model once on every batch and return the mean training loss."""
     losses = []
     for batch in loader:
         batch = batch.to(device)
+        if flip and torch.rand(()) < 0.5:
+            batch = mirror(batch)
         loss = path_loss(model, batch, loss_name)
         optimizer.zero_grad()
         loss.backward()
@@ -91,7 +95,7 @@ def main() -> None:
 
     best = None
     for epoch in range(1, args.epochs + 1):
-        train_loss = train_one_epoch(model, loader, optimizer, device, args.loss)
+        train_loss = train_one_epoch(model, loader, optimizer, device, args.loss, args.mirror)
         results = score_matches(model, val_graphs, device)
         print(f"epoch {epoch:3d}  train loss {train_loss:.3f}  "
               f"val ADE {results['all']['ade']:.3f}  FDE {results['all']['fde']:.3f}  "

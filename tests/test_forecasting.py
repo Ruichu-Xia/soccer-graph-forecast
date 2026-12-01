@@ -8,7 +8,7 @@ import torch
 from torch_geometric.data import Batch
 
 from soccer_forecast.data import cut_window
-from soccer_forecast.graphs import nearest_neighbor_edges, to_graph
+from soccer_forecast.graphs import mirror, nearest_neighbor_edges, to_graph
 from soccer_forecast.metrics import path_stats, score, score_matches, summarize
 from soccer_forecast.model import FIT_DAMPING, Forecaster, fitted_line, keep_moving, path_loss
 from soccer_forecast.rollout import roll_out
@@ -80,6 +80,21 @@ def test_to_graph_marks_missing_frames():
     assert not graph.history_present[2, 3] and graph.history_present[2, 4]
     assert graph.history[2, 3].tolist() == [0.0, 0.0]
     assert not graph.y_present[2, 5]
+
+
+def test_mirror_flips_every_position_top_to_bottom():
+    """Mirroring negates y and keeps x everywhere, so mirrored forecasts are mirrored too."""
+    data = window()
+    data["history"][..., 1] = 2.0 + np.arange(10, dtype=np.float32)  # players drift across
+    data["future"][..., 1] = 12.0 + np.arange(10, dtype=np.float32)
+    data["ball"][:, 1] = 5.0
+    batch = batch_of(data, k=2)
+    flipped = mirror(batch)
+    flip = torch.tensor([1.0, -1.0])
+    for name in ("now", "history", "y", "ball"):
+        assert torch.equal(flipped[name], batch[name] * flip)
+    assert torch.equal(flipped.edge_index, batch.edge_index)
+    assert torch.allclose(fitted_line(flipped), fitted_line(batch) * flip)
 
 
 def test_baselines_on_a_player_at_constant_speed():

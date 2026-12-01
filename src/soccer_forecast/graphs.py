@@ -49,6 +49,18 @@ def to_graph(window: dict[str, np.ndarray], k: int | None) -> Data:
     )
 
 
+def mirror(batch):
+    """Flip a batch top to bottom (y becomes -y), which leaves the game itself unchanged.
+
+    Distances do not change, so the edges stay valid.
+    """
+    flip = batch.now.new_tensor([1.0, -1.0])
+    batch = batch.clone()
+    for name in ("now", "history", "y", "ball"):
+        batch[name] = batch[name] * flip
+    return batch
+
+
 def load_graphs(match_ids, k: int | None, hold_ball: bool) -> list[Data]:
     """Load every window of the given matches as a graph."""
     return [

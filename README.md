@@ -28,7 +28,7 @@ uv run python scripts/prepare_data.py  # turn the raw files into data/processed/
 ## Run
 
 ```bash
-uv run python scripts/evaluate.py  # score the simple baselines
+uv run python scripts/evaluate.py  # score the simple baselines (add --runs to score models)
 uv run python scripts/train.py --neighbors 4 --ball held  # train one version
 scripts/run_study.sh  # train every graph size and ball version with 3 seeds
 uv run python scripts/results.py  # each version's scores, averaged over seeds
@@ -42,7 +42,9 @@ trains on distance instead of squared distance. `--paths 6` forecasts six paths 
 with a score for how likely it is; training updates only the path closest to the real future,
 and the forecast is the most likely path. `--mirror` flips half the training batches top to
 bottom, which leaves the game unchanged. `--aggregation attention` lets each player weigh the
-messages it hears with learned GATv2 scores instead of averaging them. Scores include travel: how far forecasts go relative
+messages it hears with learned GATv2 scores instead of averaging them. `evaluate.py --split test`
+scores the test matches (M7, M9); run it once, after every choice is frozen on validation.
+Scores include travel: how far forecasts go relative
 to how far players really go (below 1 means cautious). The viewer plays
 a few minutes of a validation match: each real player moves along their actual path while each
 model's ghost of that player follows its forecast. Forecasts longer than 2 seconds (`--seconds`,

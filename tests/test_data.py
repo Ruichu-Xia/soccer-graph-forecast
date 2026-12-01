@@ -6,6 +6,9 @@ import numpy as np
 import pytest
 
 from soccer_forecast.data import (
+    TEST_MATCHES,
+    TRAIN_MATCHES,
+    VAL_MATCHES,
     WINDOW_FRAMES,
     cut_window,
     read_ball,
@@ -13,6 +16,12 @@ from soccer_forecast.data import (
     read_tracks,
     window_starts,
 )
+
+
+def test_splits_share_no_match():
+    """No match is in more than one of train, validation, and test."""
+    splits = [set(TRAIN_MATCHES), set(VAL_MATCHES), set(TEST_MATCHES)]
+    assert sum(len(s) for s in splits) == len(set.union(*splits)) == 10
 
 
 def player(image_id: str, track: int, x: float, y: float, team: str, role: str = "player") -> dict:

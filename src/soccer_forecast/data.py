@@ -19,7 +19,8 @@ WINDOW_FRAMES = SAMPLE_EVERY * (N_OBSERVED + N_FUTURE - 1) + 1
 TEAM_IDS = {"left": 0, "right": 1}
 
 TRAIN_MATCHES = ("118575", "118576", "118577", "118578", "128058", "132877")  # M3-M6, M8, M10
-VAL_MATCHES = ("117092", "117093")  # M1, M2. M7 and M9 stay untouched until the final.
+VAL_MATCHES = ("117092", "117093")  # M1, M2: every choice is made on these.
+TEST_MATCHES = ("128057", "132831")  # M7, M9: scored once, after every choice is frozen.
 
 PROCESSED_DIR = Path("data/processed")
 

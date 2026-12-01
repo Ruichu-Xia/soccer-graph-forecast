@@ -32,6 +32,8 @@ def parse_args() -> tuple[argparse.Namespace, str]:
     parser.add_argument("--learning-rate", type=float, default=1e-3)
     parser.add_argument("--hidden-size", type=int, default=64)
     parser.add_argument("--rounds", type=int, default=2)
+    parser.add_argument("--aggregation", choices=["mean", "attention"], default="mean",
+                        help="average the messages a player hears, or weigh them by attention")
     parser.add_argument("--paths", type=int, default=1, help="paths forecast per player")
     parser.add_argument("--loss", choices=["squared", "distance"], default="squared",
                         help="train on squared distance or distance from the real position")
@@ -87,7 +89,8 @@ def main() -> None:
     val_graphs = {m: load_graphs([m], k, hold_ball) for m in VAL_MATCHES}
     loader = DataLoader(train_graphs, batch_size=args.batch_size, shuffle=True)
 
-    model = Forecaster(args.hidden_size, args.rounds, args.paths).to(device)
+    model = Forecaster(args.hidden_size, args.rounds, args.paths,
+                       args.aggregation == "attention").to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate)
 
     run_dir.mkdir(parents=True, exist_ok=True)

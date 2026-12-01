@@ -11,6 +11,7 @@ from pathlib import Path
 import torch
 from torch import nn
 from torch_geometric.nn import MessagePassing
+from torch_geometric.utils import softmax
 
 from soccer_forecast.data import N_FUTURE, N_OBSERVED
 
@@ -100,22 +101,37 @@ def mlp(input_size: int, hidden_size: int, output_size: int) -> nn.Sequential:
 
 
 class PlayerMessages(MessagePassing):
-    """One round of messages: h'_i = h_i + Update(h_i, mean over j of Message(h_i, h_j, e_ji))."""
+    """One round of messages: h'_i = h_i + Update(h_i, sum over j of w_ji Message(h_i, h_j, e_ji)).
 
-    def __init__(self, size: int) -> None:
-        """Create the message and update networks."""
-        super().__init__(aggr="mean")
+    The weights w_ji are equal (a mean) or, with attention, learned: each sender gets the
+    GATv2 score a · LeakyReLU(W [h_i, h_j, e_ji]), softmaxed over the receiver's senders.
+    """
+
+    def __init__(self, size: int, attention: bool) -> None:
+        """Create the message and update networks, and the score network for attention."""
+        super().__init__(aggr="sum" if attention else "mean")
         self.message_net = mlp(2 * size + EDGE_FEATURES, size, size)
         self.update_net = mlp(2 * size, size, size)
+        self.score_net = None
+        if attention:
+            self.score_net = nn.Sequential(
+                nn.Linear(2 * size + EDGE_FEATURES, size), nn.LeakyReLU(0.2),
+                nn.Linear(size, 1, bias=False),
+            )
 
     def forward(self, h, edge_index, edge_attr) -> torch.Tensor:
         """Update every player's state from the messages it receives."""
         heard = self.propagate(edge_index, h=h, edge_attr=edge_attr)
         return h + self.update_net(torch.cat([h, heard], dim=-1))
 
-    def message(self, h_i, h_j, edge_attr) -> torch.Tensor:
-        """Compute what sender j tells receiver i."""
-        return self.message_net(torch.cat([h_i, h_j, edge_attr], dim=-1))
+    def message(self, h_i, h_j, edge_attr, index, ptr, size_i) -> torch.Tensor:
+        """Compute what sender j tells receiver i, weighted by its attention if used."""
+        pair = torch.cat([h_i, h_j, edge_attr], dim=-1)
+        message = self.message_net(pair)
+        if self.score_net is None:
+            return message
+        weight = softmax(self.score_net(pair), index, ptr, size_i)  # (edges, 1), sums to 1
+        return weight * message
 
 
 class Forecaster(nn.Module):
@@ -126,14 +142,14 @@ class Forecaster(nn.Module):
     the scores is how likely the model thinks each path is.
     """
 
-    def __init__(self, size: int, rounds: int, paths: int = 1) -> None:
+    def __init__(self, size: int, rounds: int, paths: int = 1, attention: bool = False) -> None:
         """Create the encoders, the message-passing rounds, and the decoder."""
         super().__init__()
         self.paths = paths
         self.player_encoder = nn.GRU(PLAYER_FEATURES, size, batch_first=True)
         self.ball_encoder = nn.GRU(BALL_FEATURES, size, batch_first=True)
         self.read_ball = mlp(2 * size + TO_BALL_FEATURES, size, size)
-        self.rounds = nn.ModuleList(PlayerMessages(size) for _ in range(rounds))
+        self.rounds = nn.ModuleList(PlayerMessages(size, attention) for _ in range(rounds))
         self.decoder = mlp(size, size, paths * 2 * N_FUTURE)
         # One path needs no score, and leaving it out keeps one-path checkpoints loadable.
         self.path_scores = nn.Linear(size, paths) if paths > 1 else None
@@ -189,7 +205,8 @@ def path_loss(model: Forecaster, batch, loss: str) -> torch.Tensor:
 def load_trained(run_dir: Path) -> tuple[Forecaster, dict]:
     """Load a trained model, ready for evaluation on the CPU, and the settings it trained with."""
     config = json.loads((run_dir / "config.json").read_text())
-    # Runs from before --paths existed forecast one path.
-    model = Forecaster(config["hidden_size"], config["rounds"], config.get("paths", 1))
+    # Runs from before --paths and --aggregation existed forecast one path and take the mean.
+    attention = config.get("aggregation", "mean") == "attention"
+    model = Forecaster(config["hidden_size"], config["rounds"], config.get("paths", 1), attention)
     model.load_state_dict(torch.load(run_dir / "model.pt", map_location="cpu"))
     return model.eval(), config

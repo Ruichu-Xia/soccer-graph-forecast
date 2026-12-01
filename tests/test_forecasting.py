@@ -238,6 +238,20 @@ def test_team_groups_move_every_player_of_one_team_together():
     assert (shifted["history"][[1, 3]] == data["history"][[1, 3]]).all()
 
 
+def test_attention_with_equal_scores_is_the_mean():
+    """Attention that scores every sender the same averages the messages, like the mean."""
+    torch.manual_seed(0)
+    attention = Forecaster(16, 2, attention=True)
+    mean = Forecaster(16, 2)
+    loaded = mean.load_state_dict(attention.state_dict(), strict=False)  # all but the scores
+    assert not loaded.missing_keys
+    batch = batch_of(window(), k=2)
+    assert not torch.allclose(attention(batch), mean(batch))  # random scores: unequal weights
+    for messages in attention.rounds:
+        torch.nn.init.zeros_(messages.score_net[-1].weight)
+    torch.testing.assert_close(attention(batch), mean(batch))
+
+
 def test_players_read_the_ball():
     """Moving the ball changes the forecast even with no player edges."""
     moved = window()

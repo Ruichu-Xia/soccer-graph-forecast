@@ -34,13 +34,15 @@ scripts/run_study.sh  # train every graph size and ball version with 3 seeds
 uv run python scripts/results.py  # each version's scores, averaged over seeds
 uv run python scripts/visualize.py  # compare saved models in outputs/viewer.html
 uv run python scripts/what_if.py --run neighbors-all_ball-held_seed-0  # who reacts to whom
+uv run python scripts/subsets.py --runs neighbors-all_ball-held_seed-0  # error by role, ball, speed
 ```
 
 Each training run saves its settings, best scores, and model to `outputs/`. `--loss distance`
 trains on distance instead of squared distance. `--paths 6` forecasts six paths per player, each
 with a score for how likely it is; training updates only the path closest to the real future,
 and the forecast is the most likely path. `--mirror` flips half the training batches top to
-bottom, which leaves the game unchanged. Scores include travel: how far forecasts go relative
+bottom, which leaves the game unchanged. `--aggregation attention` lets each player weigh the
+messages it hears with learned GATv2 scores instead of averaging them. Scores include travel: how far forecasts go relative
 to how far players really go (below 1 means cautious). The viewer plays
 a few minutes of a validation match: each real player moves along their actual path while each
 model's ghost of that player follows its forecast. Forecasts longer than 2 seconds (`--seconds`,

@@ -4,6 +4,23 @@ Status on Dec 5, 2026. Due Dec 10: a Medium blog post (50 points), a Colab noteb
 the Medium account name (5). The research is done: every choice is frozen and the test matches
 were scored once. Nothing graded is written yet.
 
+## Start here: two visual guides
+
+Open these in a browser after cloning; GitHub shows `.html` files as source.
+
+- [`handoff/handoff.html`](handoff/handoff.html): the whole project step by step. It covers why
+  each part exists, the results with every figure, how the repo fits together, the rubric gaps,
+  and a day-by-day plan.
+- [`handoff/blueprint.html`](handoff/blueprint.html): what strong past CS224W posts and Colabs
+  look like, with a section-by-section plan for our post (word budgets, figures, snippets) and a
+  cell-by-cell plan for the Colab. It also has Medium's rules for drafts, GIFs and code,
+  references to cite, and a checklist to finish with.
+- [`handoff/research/`](handoff/research/): the notes behind the blueprint. The Colab outline and
+  past notebooks' pitfalls are in `colab_examples.md`; Medium mechanics are in
+  `exemplar_blogs_and_medium.md`.
+
+Both pages are snapshots from Dec 5, 2026. The numbers in them come from `results/`.
+
 ## What we found
 
 1. **The graph model beats physics on unseen matches.** Test ADE 1.417 m against 1.690 m for a
@@ -31,6 +48,7 @@ leagues, or accuracy beyond 2 s. The test matches are used up: do not tune anyth
 | Numbers | `results/`: every run's `config.json` and `metrics.json`, final checkpoints, test scores, what-if, attention and subset summaries |
 | Figures | `figures/*.png` for the post (`scripts/figures.py`), diagram sources in `figures/diagrams/`, `figures/viewer.gif` |
 | How to run | `README.md` |
+| Visual guides and research notes | `handoff/` (see the top of this file) |
 
 Final runs are named
 `neighbors-<k>_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-<s>`.

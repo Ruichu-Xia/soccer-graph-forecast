@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS224W Deliverable Blueprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* VOICE: a working report for two teammates; the finding first, then the plan, then the checks.
+   IDEA: an editor's proof sheet for our Medium post: the article laid out with margin notes on words, figures and points.
+   PICTURE: read-time bars of the example posts against our target, then the post itself as a proportional strip of sections.
+   COLOUR and TYPE: pitch green field, chalk text, kit-orange accent for "ours"; Barlow Condensed titles, Source Serif body like Medium.
+   LAYOUT: a full-width green opening band, then white bands up to 1100px, tables that stack on phones. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f1713);--ink:light-dark(#12201a,#e7eee9);--muted:light-dark(#56665d,#9fb0a6);
+  --line:light-dark(#dde4df,#26342c);--soft:light-dark(#f1f5f2,#16221b);
+  --pitch:light-dark(#1f6b45,#173f2b);--chalk:light-dark(#f6f9f4,#eef4ef);--chalk2:light-dark(#cfe3d6,#a9c7b4);
+  --accent:light-dark(#d9561f,#f07a45);--bar:light-dark(#9fc5ae,#3f7a5a);--yes:light-dark(#1f6b45,#6fcf97);--part:light-dark(#a36a00,#e0a83a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Source Serif 4",Georgia,serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5.4vw,52px)}h2{font-size:clamp(28px,3.6vw,38px);margin-bottom:12px}
+h3{font:600 19px/1.3 Barlow,system-ui,sans-serif;margin:26px 0 8px}
+p,li{max-width:70ch}
+.lab,th,.meta,.chip,.tag{font-family:Barlow,system-ui,sans-serif}
+.open{background:var(--pitch);color:var(--chalk)}
+.open .lede{font-size:18px;color:var(--chalk2);margin:16px 0 0}
+.open .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,48px);align-items:start}
+.rows{display:grid;gap:9px;margin-top:6px}
+.row{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr);gap:4px 12px;align-items:center}
+.row .lab{font-size:14px;font-weight:600}
+.track{position:relative;height:26px;border-radius:4px;background:color-mix(in srgb,var(--chalk) 10%,transparent)}
+.fill{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--bar)}
+.row.ours .fill{background:var(--accent)}
+.target{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--chalk)}
+.row .meta{grid-column:2;font-size:13px;color:var(--chalk2)}
+.row.ours .lab{color:#fff}
+.ticks{position:relative;height:18px;font:13px Barlow,sans-serif;color:var(--chalk2)}
+.ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}.ticks span:first-child{transform:none}
+.figs{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:22px}
+.figs b{display:block;font:700 34px/1 "Barlow Condensed",sans-serif;color:#fff}
+.figs span{font:14px Barlow,sans-serif;color:var(--chalk2)}
+.sec{border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+th{text-align:left;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid var(--line);padding:8px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+td.c,th.c{text-align:center}
+td.c{font-size:18px}.y{color:var(--yes);font-weight:700}.p{color:var(--part);font-weight:700}.n{color:var(--muted)}
+tr.us td{background:var(--soft);font-weight:600}
+.note{font-size:15px;color:var(--muted)}
+.strip{display:grid;gap:10px;margin-top:14px}
+.s{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) minmax(0,15em);gap:6px 18px;padding:12px 14px;border:1px solid var(--line);border-radius:8px}
+.s h4{margin:0;font:600 16px/1.3 Barlow,sans-serif}
+.s .words{height:10px;border-radius:5px;background:var(--bar);margin-top:8px}
+.s .wn{font:13px Barlow,sans-serif;color:var(--muted)}
+.s p{margin:0;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-content:start}
+.chip{font-size:12.5px;padding:2px 8px;border-radius:999px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.chip.new{border-color:var(--accent);color:var(--accent)}
+.chip.code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--pitch);margin-top:6px}
+:root[data-theme=dark] .tag{color:var(--yes)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tag{color:var(--yes)}}
+.total{display:flex;flex-wrap:wrap;gap:6px 24px;font:600 15px Barlow,sans-serif;margin-top:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 40px}
+ul.tight li,ol.tight li{margin:6px 0}
+.check{list-style:none;padding:0;columns:2 22em;column-gap:40px}
+.check li{break-inside:avoid;margin:0 0 8px;display:flex;gap:10px;align-items:flex-start}
+.check input{width:20px;height:20px;margin-top:4px;accent-color:var(--pitch);flex:none}
+.check label{cursor:pointer}
+.refs li{margin:6px 0;font-size:15px}
+a{color:var(--pitch)}:root[data-theme=dark] a{color:var(--yes)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) a{color:var(--yes)}}
+.open a{color:#fff}
+code{font:14px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+@media(max-width:860px){.open .grid,.two{grid-template-columns:minmax(0,1fr)}.s{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,6.5em) minmax(0,1fr)}
+  table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}
+  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}
+  .stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}
+  .stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band open"><div class="wrap grid">
+  <div>
+    <h1>A top CS224W deliverable is a 10-minute post that moves, and a Colab that runs</h1>
+    <p class="lede">We read the posts the course and PyG hold up as good, their notebooks, and the
+    four model blogs the course names. The good ones are long and mostly still. None has every kind
+    of analysis the rubric asks for, and most of their notebooks no longer run. Our results already
+    cover all of those analyses. The points we can still lose are in the writing, the
+    animations, and a notebook that runs top to bottom.</p>
+    <div class="figs">
+      <div><b>12</b><span>past CS224W posts read</span></div>
+      <div><b>5</b><span>of their notebooks opened</span></div>
+      <div><b>4</b><span>model blogs the course names</span></div>
+    </div>
+  </div>
+  <div>
+    <h3 style="margin-top:0">Read time Medium shows, course-picked examples vs our target</h3>
+    <div class="rows" id="readtime"></div>
+    <div class="row"><span></span><div class="ticks"><span style="left:0">0</span><span style="left:40%">10 min</span><span style="left:80%">20 min</span></div></div>
+    <p class="lede" style="font-size:15px">Dashed line: the course's 10-minute guide. Figures and GIFs
+    per post in small type. Every course pick runs 9–24 minutes, and only two use any animation.</p>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>What graders reward, and where the examples fall short</h2>
+  <p>The rubric gives full marks for insights only to “multiple well-executed analyses”:
+  ablations, comparisons between architectures, explainability, and performance on subsets.
+  Here is how the examples stack up against that, as we read them.</p>
+  <div class="scroll"><table class="stack" id="matrix"><thead><tr><th>Post</th><th class="c">Simple baseline</th>
+  <th class="c">Ablations</th><th class="c">Architecture comparison</th><th class="c">Explainability</th>
+  <th class="c">Subsets</th><th class="c">Untouched test</th><th class="c">Colab runs today</th></tr></thead><tbody></tbody></table></div>
+  <p class="note"><span class="y">●</span> yes · <span class="p">◐</span> partly · <span class="n">○</span> no.
+  From our researchers' reading of each post and notebook; a strict grader may differ. “Colab runs
+  today” means a fresh runtime with no edits.</p>
+  <h3>What the best ones share</h3>
+  <ul class="tight">
+    <li>The graph is stated in one sentence and one picture: what a node is, what an edge is, and why.</li>
+    <li>The model is taught as a ladder. They start with the simplest version, name what it gets wrong, fix it, and repeat (Kipf, Bloem, the TGN post).</li>
+    <li>Each PyG piece follows the same three steps: equation, a short snippet with tensor shapes in comments, then a plain walk-through (the water-quality and graphE2G posts).</li>
+    <li>Headings state findings, so a skimmer gets the results from the headings alone (the stock post's “Takeaway 2: …”).</li>
+    <li>Where things move, an animation compares truth with prediction (particle dynamics, physics simulation, locomotion).</li>
+  </ul>
+  <h3>Where they lose points</h3>
+  <ul class="tight">
+    <li>They run twice as long as asked, with tables pasted as images and narrated row by row.</li>
+    <li>They skip the baseline a reader would ask for first, such as “keep moving” or “predict yesterday's price”.</li>
+    <li>Some show numbers that differ from the notebook's, or don't test the claim the introduction makes.</li>
+    <li>Their notebooks have almost no docstrings (0–5 each), and most break in a fresh runtime because of dead data links, old install URLs, Drive mounts, or a 3-hour training cell.</li>
+  </ul>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>Our post, section by section</h2>
+  <p>About 2,250 words including code, with 15 pictures, comes to about 10 minutes by Medium's own
+  formula: 265 words a minute, plus 12 seconds for the first image, one second less for each
+  image after, and 3 seconds each from the tenth on. Existing files are in the repo's
+  <code>figures/</code>; orange chips are still to make.</p>
+  <div class="strip" id="strip"></div>
+  <div class="total" id="total"></div>
+  <h3>How each piece should read</h3>
+  <div class="two">
+    <ul class="tight">
+      <li>Open with the byline: “By Eric Xia and Yudong Chen as part of the Stanford CS224W course project.” Then the GIF, then one number.</li>
+      <li>Carry one real moment through the post. Use the M1 attention example, so the graph, the forecast and the what-if all show the same players.</li>
+      <li>Give every figure a full-sentence caption that states its point, ending “Image by author”.</li>
+    </ul>
+    <ul class="tight">
+      <li>Keep snippets to at most 15 lines and about 70 characters a line: Medium scrolls long lines sideways. Add shape comments, a sentence before the snippet, and a sentence after.</li>
+      <li>Write math in Unicode inline (hᵢ, 𝒩(i), Σ), with at most 3 display equations as images. Medium has no LaTeX.</li>
+      <li>End with numbered takeaways and an honest limits note: forecasts stop short, and the what-if probes the model, not the players.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>Our Colab, cell by cell</h2>
+  <p>The course's own list of “good Colabs” is PyG's tutorial page. Their style is a title, a
+  short paragraph before every code cell, one section per stage, and figures inline. Each past
+  notebook is strong in one way: graphE2G's documentation, the stock post's “skip training, load
+  checkpoints” path, the particle post's rollout animation. Ours should combine all three.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Section</th><th>What the cells do</th><th>Run time</th></tr></thead><tbody id="colab"></tbody></table></div>
+  <p class="note">Run times are estimates to measure in a fresh runtime. The target is a full
+  Run all in 10–15 minutes on a free runtime, no GPU needed.</p>
+  <div class="two">
+    <div><h3>Rules that earn the 25 points</h3><ul class="tight">
+      <li>Install only <code>torch_geometric==2.8.1</code>. Our code needs no extensions. Do not install our package: its pins would replace Colab's torch and numpy.</li>
+      <li>Keep the GNN code in the notebook, with a docstring on every function and class. Pull only data and checkpoints from the repo, at a fixed tag.</li>
+      <li>Load checkpoints strictly, then assert the recomputed validation error matches the saved one. This proves the notebook's model is the trained model.</li>
+      <li>Put full training behind a flag that defaults to off, and keep a short demo run.</li>
+      <li>Save the notebook with its outputs, after a Run all in a fresh runtime opened in a private window.</li>
+    </ul></div>
+    <div><h3>Mistakes seen in past notebooks</h3><ul class="tight">
+      <li>Install URLs pinned to an old torch version; data on a personal bucket or Drive that now returns 403 or 404.</li>
+      <li>A Drive mount or a wandb login in the default path.</li>
+      <li>Keeping the best model with a bare <code>state_dict()</code>, which silently keeps the last epoch.</li>
+      <li>Printed numbers or headings that disagree with the blog.</li>
+      <li>Hidden globals, <code>.cuda()</code> hard-coded, and 13 notebooks instead of one.</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>Medium rules that change the plan</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>What we do about it</th></tr></thead><tbody id="medium"></tbody></table></div>
+</div></section>
+
+<section class="band sec"><div class="wrap two">
+  <div>
+    <h2>Where we already lead</h2>
+    <ul class="tight">
+      <li>All the analyses the rubric names, on the same protocol: 3 baselines, 5 graph sizes and 5 single-change ablations, mean against attention, attention weights and a what-if probe, error by role, ball distance and speed. Plus a test run made once.</li>
+      <li>A distinctive question. We found no past CS224W post on soccer tracking data. One (Graphsketball) moves players between team rosters, but none moves a player on the pitch to see who reacts. The closest work outside the course is TacticAI [5] and ghosting [7].</li>
+      <li>Every function in the repo already has a docstring, which the past notebooks lacked and the Colab rubric names.</li>
+      <li>Twelve figures already at Medium's 1,192-pixel width, and a forecast GIF.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Gaps to close</h2>
+    <ul class="tight">
+      <li>A what-if GIF: one player shifts, and nearby forecasts bend while far ones barely move. It shows our headline in motion.</li>
+      <li>A screenshot of code output, such as a printed <code>Data(...)</code> graph or a training log. The figures rubric names this type.</li>
+      <li>The viewer GIF is 800 pixels wide. Re-record it at about 1,200 so Medium allows the wide layout. It is 0.5 MB, well under the limit.</li>
+      <li>Snippets cut to 15 lines and 70 characters, and 2–3 display equations as images.</li>
+      <li>The Medium account (5 points) and a test draft to check rendering before writing.</li>
+      <li>A public repo at a fixed tag, so the Colab can download data and checkpoints. This is your decision.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>References to cite</h2>
+  <ol class="refs">
+    <li>SoccerTrack v2, arXiv:2508.01802 (2025), CC BY 4.0. Copy the exact title and author list from the arXiv page. <a href="https://arxiv.org/abs/2508.01802">arxiv.org/abs/2508.01802</a></li>
+    <li>M. Fey, J. E. Lenssen, Fast Graph Representation Learning with PyTorch Geometric (2019), ICLR Workshop on Representation Learning on Graphs and Manifolds.</li>
+    <li>S. Brody, U. Alon, E. Yahav, How Attentive are Graph Attention Networks? (2022), ICLR. This is GATv2, the attention we use.</li>
+    <li>K. Cho et al., Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation (2014), EMNLP. This is the GRU.</li>
+    <li>Z. Wang, P. Veličković et al., TacticAI: an AI assistant for football tactics (2024), Nature Communications. A GATv2 model over player graphs that suggests position changes. <a href="https://www.nature.com/articles/s41467-024-45965-x">nature.com</a></li>
+    <li>R. A. Yeh, A. G. Schwing, J. Huang, K. Murphy, Diverse Generation for Multi-Agent Sports Games (2019), CVPR. Graph-based forecasting in basketball and soccer, used for counterfactual questions.</li>
+    <li>H. M. Le, P. Carr, Y. Yue, P. Lucey, Data-Driven Ghosting using Deep Imitation Learning (2017), MIT Sloan Sports Analytics Conference. Where a typical defender would have stood.</li>
+    <li>S. Omidshafiei et al., Multiagent off-screen behavior prediction in football (2022), Scientific Reports. Graph networks that predict unseen players from visible ones. <a href="https://www.nature.com/articles/s41598-022-12547-0">nature.com</a></li>
+  </ol>
+  <p class="note">Format from the course's linked writing guide (Towards Data Science's “Write for TDS”):
+  [n] Initials Surname, Title (Year), Venue. Refs 5–8 were found and checked by our researchers; check
+  each link once more before submitting.</p>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>Before submitting</h2>
+  <ul class="check" id="check"></ul>
+  <p class="note">Ticks are saved in this browser only.</p>
+  <h3>Where this comes from</h3>
+  <p class="note">Notes in <code>handoff/research/</code> in this repo: the stock, political-leaning
+  and water-quality posts; code similarity, graphE2G and particle dynamics; the closest and
+  PyG-featured posts with the references; the Colab notebooks; and the model blogs with Medium's
+  mechanics. Medium refused direct fetches, so posts were read from the Wayback Machine and the
+  authors' own repositories and notebooks.</p>
+</div></section>
+
+<script>
+{
+const posts=[["Stock market",19,18,0],["Political leaning",24,25,0],["Water quality",21,24,0],["Code similarity",9,10,0],["graphE2G",20,23,2],["Particle dynamics",16,30,9]];
+const max=25,rt=document.getElementById("readtime");
+rt.innerHTML=posts.map(([n,m,f,g])=>`<div class="row"><span class="lab">${n}</span><div class="track"><div class="fill" style="width:${m/max*100}%"></div><div class="target" style="left:40%"></div></div><span class="meta">${m} min · ${f} figures · ${g} GIFs</span></div>`).join("")+
+`<div class="row ours"><span class="lab">Our post</span><div class="track"><div class="fill" style="width:${10/max*100}%"></div><div class="target" style="left:40%"></div></div><span class="meta">10 min target · 15 pictures · 2 GIFs</span></div>`;
+
+const Y='<span class="y" title="yes">●</span>',P='<span class="p" title="partly">◐</span>',N='<span class="n" title="no">○</span>';
+const m=[["Stock market",N,Y,Y,N,N,P,P],["Political leaning",Y,P,Y,Y,Y,P,N],["Water quality",N,N,Y,N,N,N,N],
+ ["Code similarity",N,P,P,N,N,N,N],["graphE2G",Y,Y,N,N,N,Y,N],["Particle dynamics",N,P,P,N,N,N,N]];
+const body=m.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(c=>`<td class="c">${c}</td>`).join("")}</tr>`).join("")+
+ `<tr class="us"><td>Ours</td>${[Y,Y,Y,Y,Y,Y].map(c=>`<td class="c">${c}</td>`).join("")}<td class="c">to build</td></tr>`;
+document.querySelector("#matrix tbody").innerHTML=body;
+
+const S=[
+ ["Hook: when one player moves, who reacts?",150,"The GIF first, then the question and one number: 1.417 m average error on matches the model never saw, 16% below a fitted straight line.",["viewer.gif"],[],"Motivation"],
+ ["Why a graph?",180,"Players react to the players near them. A graph lets us choose who hears whom; cite related work [5–8] in two sentences.",["graph_types.png"],[],"Motivation"],
+ ["Data and task",220,"SoccerTrack v2 [1]: 10 matches, 5 Hz, 2 s in and 2 s out, split by match. One sentence on the ball track.",["task.png"],[],"Motivation"],
+ ["From a moment to a PyG graph",250,"Nodes, edges and edge features, then the code that builds them.",["Data(...) printout"],["nearest_neighbor_edges","to_graph"],"Model · PyG"],
+ ["The model, as a ladder",380,"Motion rules, then a GRU alone, then messages averaged, then attention. Name the failure that motivates each rung.",["model.png","equation image"],["PlayerMessages.message"],"Model · PyG"],
+ ["How we trained and judged it",120,"Distance loss, 3 seeds, every choice made on validation, test scored once.",[],["DataLoader + one training step"],"Model · PyG"],
+ ["It beats physics on unseen matches",200,"Test against the three motion rules, then error by role, ball distance and speed.",["test_vs_baselines.png","error_by_group.png"],[],"Insights"],
+ ["The nearest 8 do 91% of the work",150,"The k study, with first and final model, validation and test.",["k_study.png"],[],"Insights"],
+ ["What helped and what didn't",150,"The ledger: distance loss, bigger and attention kept; six paths and mirror flip dropped.",["ablations.png"],[],"Insights"],
+ ["Who reacts to whom: nearby players, teammates first",350,"The probe, the distance curve with the mean-model control, then where attention looks.",["what_if_probe.png","what_if_player.png","what-if GIF","attention_by_distance.png","attention_example.png"],["influence + Batch.from_data_list"],"Insights · Figures"],
+ ["Limits and takeaways",100,"Numbered takeaways, the cautious-forecast limit, model probe not causation; links to the Colab and the repo.",[],[],"Insights"]];
+const isNew=f=>!/\.(png|gif)$/.test(f);
+document.getElementById("strip").innerHTML=S.map(([t,w,d,f,c,r])=>`<div class="s"><div><h4>${t}</h4><div class="words" style="width:${w/380*100}%"></div><span class="wn">${w} words</span></div><p>${d}<br><span class="tag">${r}</span></p><div class="chips">${f.map(x=>`<span class="chip${isNew(x)?" new":""}">${x}</span>`).join("")}${c.map(x=>`<span class="chip code">${x}</span>`).join("")}</div></div>`).join("");
+const words=S.reduce((a,s)=>a+s[1],0),pics=S.reduce((a,s)=>a+s[3].length,0),snips=S.reduce((a,s)=>a+s[4].length,0);
+let sec=0;for(let i=1;i<=pics;i++)sec+=Math.max(13-i,3);
+document.getElementById("total").innerHTML=`<span>${words.toLocaleString()} words</span><span>${pics} pictures, ${S.reduce((a,s)=>a+s[3].filter(isNew).length,0)} still to make</span><span>${snips} PyG snippets</span><span>≈ ${(words/265+sec/60).toFixed(1)} min by Medium's formula</span>`;
+
+const C=[["Title and summary","Task, graph, model, headline result, how to run, total run time, links to the blog and repo tag.","—"],
+ ["Setup","Install PyG only; print versions; pick the device; one seed function; constants with units; flags TRAIN_FULL and RUN_PREPROCESSING, both off.","~30 s"],
+ ["Data","Dataset credit and license; download the 16 MB processed matches; draw one frame on a pitch.","~10 s"],
+ ["Preprocessing (skipped by default)","The real raw-file readers, shown and documented; the raw data is 52 GB behind a Hugging Face login.","skipped"],
+ ["Moments","Cut 2 s in and 2 s out at 5 Hz; print counts per split and array shapes.","measure"],
+ ["Graphs","Nearest-k and everyone edges, edge features; print one Data object and draw its edges.","measure"],
+ ["Baselines and scores","Stand still, keep moving, fitted line; average error, final error, travel.","seconds"],
+ ["Model","Equations in markdown, then PlayerMessages with attention, the Forecaster and the loss; parameter count.","seconds"],
+ ["Training","The loop with the best epoch copied safely; a one-epoch demo on a subset; full training behind the flag.","1–3 min"],
+ ["Trained models","Download the checkpoints; load strictly; assert recomputed validation error matches the saved one.","measure"],
+ ["Results","Validation and test tables against the baselines, mean ± sd over seeds; error by group; each output names the blog figure it reproduces.","measure"],
+ ["Forecasts on the pitch","Past, true future and forecast for one moment; a short animation with to_jshtml (no ffmpeg needed).","~30 s"],
+ ["Attention and what-if","Attention weights for one player; move a player on a few hundred moments and plot change against distance.","measure"],
+ ["Conclusion","Takeaways, limits, the one-line ball note, references and credits.","—"]];
+document.getElementById("colab").innerHTML=C.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+
+const M=[["Graders get a draft link, readable by anyone logged in to Medium who has it. A published post can never return to draft.","Share the draft link; never press Publish."],
+ ["Embeds (YouTube, gists, LaTeX widgets) only become interactive after publishing.","Every animation that matters is a GIF; code goes in Medium's own code blocks."],
+ ["No LaTeX. Superscripts work for numbers only.","Unicode inline; 2–3 key equations as images, with the plain-text equation as alt text."],
+ ["Code blocks have syntax highlighting but scroll long lines sideways; about 70 characters show on desktop.","Rewrap snippets for the post; the Colab keeps the full code."],
+ ["Images and GIFs up to 25 MB; the wide layout needs images at least 1,192 px wide.","Figures are already 1,361–2,286 px; keep GIFs under about 8 MB and about 1,200 px wide."],
+ ["No native tables.","Show results as charts; a small table can sit in a code block."],
+ ["Captions can't be italic; alt text is a separate button.","Full-sentence captions ending “Image by author”; alt text for charts."],
+ ["Read time: 265 words a minute plus a few seconds per image.","About 2,250 words and 15 pictures; check the number Medium shows on the draft."]];
+document.getElementById("medium").innerHTML=M.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
+
+const K=["Byline is the course's exact sentence","GIF and one number in the first screen","Headings state findings","Every figure has a full-sentence caption and “Image by author”","4–5 PyG snippets, each at most 15 lines, explained before and after","A code-output screenshot and a what-if GIF are in","References numbered [n] and listed in the course's format","Every number in the post matches the notebook output","Medium shows about 10 minutes on the draft","Draft checked in a private window on desktop and phone","Colab Run all passes in a fresh runtime, opened in a private window","Colab saved with outputs; share set to anyone with the link","Every function and class in the Colab has a docstring","Repo public at a fixed tag; data credit in place","Draft link and Medium account name are in the submission"];
+const box=document.getElementById("check");let saved={};
+try{saved=JSON.parse(localStorage.getItem("bp-check")||"{}")}catch(e){}
+box.innerHTML=K.map((k,i)=>`<li><input type="checkbox" id="k${i}"${saved[i]?" checked":""}><label for="k${i}">${k}</label></li>`).join("");
+box.addEventListener("change",e=>{saved[e.target.id.slice(1)]=e.target.checked;try{localStorage.setItem("bp-check",JSON.stringify(saved))}catch(err){}});
+}
+</script>
+</body>
+</html>

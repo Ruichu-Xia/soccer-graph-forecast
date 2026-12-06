@@ -1,0 +1,68 @@
+# Handoff
+
+Status on Dec 5, 2026. Due Dec 10: a Medium blog post (50 points), a Colab notebook (25), and
+the Medium account name (5). The research is done: every choice is frozen and the test matches
+were scored once. Nothing graded is written yet.
+
+## What we found
+
+1. **The graph model beats physics on unseen matches.** Test ADE 1.417 m against 1.690 m for a
+   damped straight line fitted to the last second (16% lower; 21% on validation). Match M9 is
+   harder for every method, but the model wins on both test matches.
+2. **A forecast mostly needs the nearest players.** Hearing the nearest 8 gives 91% of the gain
+   from hearing everyone on validation, 88% on test. Far players add a little (0.013 m).
+3. **Who reacts to whom.** Move one player 1 m: with attention, forecasts within 5 m change 5.0×
+   more than at 20–40 m, and teammates react more than opponents (0.85 vs 0.64 cm). A mean model
+   of the same size reacts evenly (1.1×), like a crowd. Attention learns this on its own: in its
+   last round the nearest player gets 23% of a player's attention (even share: 4.8%).
+4. **What we tried.** Distance loss, a bigger model, and attention each lowered validation error
+   (1.209 → 1.156 m) and were kept. Six forecast paths and mirror-flipped training did not help.
+   Forecasts stay cautious: they cover about 84% of the distance players really travel.
+
+Not claimed: real cause and effect (the what-if probes the model, not the players), other
+leagues, or accuracy beyond 2 s. The test matches are used up: do not tune anything on them.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Code | `src/soccer_forecast/` (package), `scripts/` (one script per job), `tests/` |
+| Data | `data/processed/`; source, license and changes in `data/README.md` |
+| Numbers | `results/`: every run's `config.json` and `metrics.json`, final checkpoints, test scores, what-if, attention and subset summaries |
+| Figures | `figures/*.png` for the post (`scripts/figures.py`), diagram sources in `figures/diagrams/`, `figures/viewer.gif` |
+| How to run | `README.md` |
+
+Final runs are named
+`neighbors-<k>_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-<s>`.
+
+## What is left for the grade
+
+| Rubric item | Points | We have | To do |
+|---|---:|---|---|
+| Motivation, data and task | 10 | The question, the data pipeline, related-work notes | Write it; open with the what-if question |
+| Model explanation | 10 | A reason for every component; model and graph diagrams | Map each design choice to the problem |
+| Insights and results | 10 | Ablations, mean vs attention, explainability (attention, what-if), error by subset, test | Select and explain; one takeaway per chart |
+| Figures | 10 | 12 PNGs (8 charts, 4 diagrams) and a GIF in `figures/` | Captions; a screenshot of code output |
+| PyG snippets | 10 | Clean code: edges, `Data`, `MessagePassing` with softmax, `Batch` | Pick and explain 3 to 4 snippets |
+| Colab code | 15 | All logic in `src/`, checkpoints in `results/` | Build the notebook; test in a fresh runtime |
+| Colab docs | 10 | Docstrings everywhere | A markdown cell before each code cell |
+| Medium account name | 5 | Nothing | Create the account; submit its name |
+
+## Plan to Dec 10
+
+The blog post and the Colab are independent and similar in size, so they split well between two
+people. Both reuse `figures/`.
+
+- **Blog post.** Hook (who reacts to whom, with the GIF) → data and task → from players to a graph
+  (snippets: `nearest_neighbor_edges`, `to_graph`) → the model (`PlayerMessages`) → does it work
+  (test chart, error by group) → how many players to hear (k study) → what we tried (ablations) →
+  who reacts to whom (`influence`, what-if and attention charts) → limits → links.
+- **Colab.** Install PyG → clone the repo for data and checkpoints → cut a moment and draw its
+  graph → baselines and scores → the model → train a few epochs, then load the final checkpoint →
+  score validation and test → what-if on a few hundred moments → attention on one moment →
+  takeaways. Full training takes about an hour per run, so the notebook should not retrain the
+  final model.
+- **Before submitting.** Run the Colab top to bottom in a fresh runtime; check every number in
+  the post against `results/`.
+
+Optional: a what-if on a test match (about 1.5 h per team probe, several hours per player probe).

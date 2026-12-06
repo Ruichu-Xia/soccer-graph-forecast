@@ -49,6 +49,7 @@ leagues, or accuracy beyond 2 s. The test matches are used up: do not tune anyth
 | Figures | `figures/*.png` for the post (`scripts/figures.py`), diagram sources in `figures/diagrams/`, `figures/viewer.gif` |
 | How to run | `README.md` |
 | Visual guides and research notes | `handoff/` (see the top of this file) |
+| Colab notebook | `notebooks/who_reacts_to_whom.ipynb` |
 
 Final runs are named
 `neighbors-<k>_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-<s>`.
@@ -62,8 +63,8 @@ Final runs are named
 | Insights and results | 10 | Ablations, mean vs attention, explainability (attention, what-if), error by subset, test | Select and explain; one takeaway per chart |
 | Figures | 10 | 12 PNGs (8 charts, 4 diagrams) and a GIF in `figures/` | Captions; a screenshot of code output |
 | PyG snippets | 10 | Clean code: edges, `Data`, `MessagePassing` with softmax, `Batch` | Pick and explain 3 to 4 snippets |
-| Colab code | 15 | All logic in `src/`, checkpoints in `results/` | Build the notebook; test in a fresh runtime |
-| Colab docs | 10 | Docstrings everywhere | A markdown cell before each code cell |
+| Colab code | 15 | `notebooks/who_reacts_to_whom.ipynb`: runs end to end in about 100 s on a laptop CPU and reproduces every saved score | Make the repo public; run it once in a fresh Colab runtime and save it there |
+| Colab docs | 10 | A markdown cell before every code cell, a docstring on every function | Add the blog link to the title cell |
 | Medium account name | 5 | Nothing | Create the account; submit its name |
 
 ## Plan to Dec 10
@@ -75,11 +76,20 @@ people. Both reuse `figures/`.
   (snippets: `nearest_neighbor_edges`, `to_graph`) → the model (`PlayerMessages`) → does it work
   (test chart, error by group) → how many players to hear (k study) → what we tried (ablations) →
   who reacts to whom (`influence`, what-if and attention charts) → limits → links.
-- **Colab.** Install PyG → clone the repo for data and checkpoints → cut a moment and draw its
-  graph → baselines and scores → the model → train a few epochs, then load the final checkpoint →
-  score validation and test → what-if on a few hundred moments → attention on one moment →
-  takeaways. Full training takes about an hour per run, so the notebook should not retrain the
-  final model.
+- **Colab.** Drafted and tested: `notebooks/who_reacts_to_whom.ipynb`.
+  - **What it does:** installs PyG, clones this repo for data and checkpoints, and builds every
+    step inline (moments, graphs, baselines, model, training). It trains for 3 epochs to show
+    learning, then loads our checkpoints strictly. It asserts that the recomputed validation and
+    test scores match the saved ones, rebuilds the results tables, and runs the what-if and
+    attention analyses on samples.
+  - **What is left:**
+    1. Make the repo public; the clone in section 2 needs it.
+    2. Optionally set `REPO_REF` to a release tag.
+    3. Open the notebook from its Colab badge, run Runtime → Run all, and save the notebook with
+       its outputs.
+    4. Share it with "anyone with the link" and add the blog link to its title cell.
+  - **Runtime:** expect a few minutes on Colab's free CPU (measured 100 s on an M1 Max CPU).
+  - **Editing:** edit the notebook directly. The script that generated it is not in the repo.
 - **Before submitting.** Run the Colab top to bottom in a fresh runtime; check every number in
   the post against `results/`.
 

@@ -111,6 +111,7 @@ data/processed/       the processed matches
 results/              run settings, scores, checkpoints, and analysis summaries
 figures/              charts and diagrams for the write-up (diagrams/ holds the SVG sources)
 handoff/              visual guides to the project and the deliverables (open in a browser)
+notebooks/            the Colab: the whole pipeline inline, reproducing the results from results/
 tests/                pytest
 ```
 

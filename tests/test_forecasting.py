@@ -10,7 +10,14 @@ from torch_geometric.data import Batch
 from soccer_forecast.data import cut_window
 from soccer_forecast.graphs import mirror, nearest_neighbor_edges, to_graph
 from soccer_forecast.metrics import path_stats, score, score_matches, summarize
-from soccer_forecast.model import FIT_DAMPING, Forecaster, fitted_line, keep_moving, path_loss
+from soccer_forecast.model import (
+    FIT_DAMPING,
+    Forecaster,
+    attention_weights,
+    fitted_line,
+    keep_moving,
+    path_loss,
+)
 from soccer_forecast.rollout import roll_out
 from soccer_forecast.what_if import groups_to_move, influence, moved
 
@@ -250,6 +257,24 @@ def test_attention_with_equal_scores_is_the_mean():
     for messages in attention.rounds:
         torch.nn.init.zeros_(messages.score_net[-1].weight)
     torch.testing.assert_close(attention(batch), mean(batch))
+
+
+def test_attention_weights_split_each_players_attention_over_its_senders():
+    """Each round's weights over one player's senders add to 1; equal scores give 1/k each."""
+    torch.manual_seed(0)
+    model = Forecaster(16, 2, attention=True)
+    batch = batch_of(window(), k=2)
+    weights = attention_weights(model, batch)
+    assert len(weights) == 2  # one per round
+    for w in weights:
+        totals = torch.zeros(batch.num_nodes).index_add_(0, batch.edge_index[1], w)
+        torch.testing.assert_close(totals, torch.ones(batch.num_nodes))
+    for messages in model.rounds:
+        torch.nn.init.zeros_(messages.score_net[-1].weight)
+    for w in attention_weights(model, batch):
+        torch.testing.assert_close(w, torch.full_like(w, 0.5))
+    with pytest.raises(ValueError):
+        attention_weights(Forecaster(16, 2), batch)  # a mean model has no attention
 
 
 def test_players_read_the_ball():

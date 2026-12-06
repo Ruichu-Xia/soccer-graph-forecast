@@ -30,7 +30,8 @@ from soccer_forecast.rollout import CHUNK_FRAMES, roll_out
 OUTPUT_DIR = Path("outputs")
 TEMPLATE = Path(__file__).with_name("viewer.html")
 BASELINE = "Fitted line"
-DEFAULT_RUNS = [f"neighbors-{n}_ball-held_seed-0" for n in ("0", "4", "all")]
+FINAL = "hidden-size-128_rounds-3_aggregation-attention_loss-distance"
+DEFAULT_RUNS = [f"neighbors-{n}_ball-held_{FINAL}_seed-0" for n in ("0", "8", "all")]
 MAX_RUNS = 3  # beyond three, line colors get hard to tell apart where paths overlap
 CHUNK_SECONDS = CHUNK_FRAMES // FPS
 
@@ -55,23 +56,31 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def label(run: str, config: dict) -> str:
-    """Name a run for the page, e.g. "Nearest 4" or "Everyone, original ball, rounds-1"."""
+def label(run: str, config: dict, shared: set[str]) -> str:
+    """Name a run for the page, e.g. "Nearest 4" or "Everyone, original ball, rounds-1".
+
+    Settings in `shared`, which every compared run has, are left out of the name.
+    """
     neighbors = config["neighbors"]
     parts = [{"0": "No other players", "all": "Everyone"}.get(neighbors, f"Nearest {neighbors}")]
     if config["ball"] == "original":
         parts.append("original ball")
-    parts += run.split("_")[2:-1]  # settings changed from their defaults, named by train.py
+    # Settings changed from their defaults, as named by train.py.
+    parts += [part for part in run.split("_")[2:-1] if part not in shared]
     if config["seed"] != 0:
         parts.append(f"seed {config['seed']}")
     return ", ".join(parts)
 
 
-def load_run(name: str) -> tuple[str, tuple[Forecaster, bool, int | None]]:
-    """Load one trained model with its label, ball version, and neighbor count."""
-    model, config = load_trained(OUTPUT_DIR / name)
-    k = neighbor_count(config["neighbors"])
-    return label(name, config), (model, config["ball"] == "held", k)
+def load_runs(names: list[str]) -> dict[str, tuple[Forecaster, bool, int | None]]:
+    """Load the trained models, keyed by label, with their ball version and neighbor count."""
+    shared = set.intersection(*(set(name.split("_")[2:-1]) for name in names))
+    runs = {}
+    for name in names:
+        model, config = load_trained(OUTPUT_DIR / name)
+        k = neighbor_count(config["neighbors"])
+        runs[label(name, config, shared)] = (model, config["ball"] == "held", k)
+    return runs
 
 
 def rounded(values, decimals: int = 1) -> list:
@@ -91,7 +100,7 @@ def main() -> None:
     chunks = args.seconds // CHUNK_SECONDS
     steps = chunks * N_FUTURE
     half = load_half(args.match, args.half)
-    runs = dict(load_run(name) for name in args.runs)
+    runs = load_runs(args.runs)
     models = {BASELINE: (fitted_line, True, 0), **runs}
 
     first, last = (int(minute * 60 * FPS) for minute in (args.start, args.start + args.minutes))

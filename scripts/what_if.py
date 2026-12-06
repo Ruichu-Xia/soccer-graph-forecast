@@ -15,10 +15,9 @@ import numpy as np
 from soccer_forecast.data import VAL_MATCHES, load_windows
 from soccer_forecast.graphs import neighbor_count
 from soccer_forecast.model import load_trained
-from soccer_forecast.what_if import groups_to_move, influence
+from soccer_forecast.what_if import DISTANCE_BINS, groups_to_move, influence
 
 OUTPUT_DIR = Path("outputs")
-DISTANCE_BINS = [0, 5, 10, 20, 40, np.inf]  # metres from the player to the nearest mover, now
 
 
 def parse_args() -> argparse.Namespace:

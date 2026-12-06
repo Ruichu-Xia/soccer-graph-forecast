@@ -9,6 +9,7 @@ from soccer_forecast.graphs import to_graph
 # Unit moves along the pitch's length and width. Averaging over all four cancels out
 # any preference the model has for one direction.
 DIRECTIONS = np.array([[1, 0], [-1, 0], [0, 1], [0, -1]], dtype=np.float32)
+DISTANCE_BINS = [0, 5, 10, 20, 40, np.inf]  # metres from a player to the nearest mover, now
 
 
 def groups_to_move(team: np.ndarray, group: str) -> list[np.ndarray]:

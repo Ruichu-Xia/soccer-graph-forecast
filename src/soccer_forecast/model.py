@@ -182,6 +182,30 @@ class Forecaster(nn.Module):
         return h
 
 
+@torch.no_grad()
+def attention_weights(model: Forecaster, batch) -> list[torch.Tensor]:
+    """Return each message round's attention weights, (edges,) per round, in edge_index order.
+
+    Records every round's raw scores while the model runs, then normalises them over each
+    receiver's senders exactly as PlayerMessages.message does.
+    """
+    if model.rounds[0].score_net is None:
+        raise ValueError("this model averages its messages; it has no attention weights")
+    scores = []
+
+    def record(_net, _inputs, out):
+        """Keep one round's raw scores, (edges,)."""
+        scores.append(out[:, 0])
+
+    hooks = [layer.score_net.register_forward_hook(record) for layer in model.rounds]
+    try:
+        model(batch)
+    finally:
+        for hook in hooks:
+            hook.remove()
+    return [softmax(score, batch.edge_index[1]) for score in scores]
+
+
 def path_loss(model: Forecaster, batch, loss: str) -> torch.Tensor:
     """Train the path closest to the real future, and train the scores to pick it.
 

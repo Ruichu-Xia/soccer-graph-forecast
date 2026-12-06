@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 900 262" role="img" aria-label="Each player is encoded by a GRU, reads the ball once, exchanges messages over the graph, and is decoded into 10 future positions"><style>svg {
+  --bg: #f3f6f4; --surface: #ffffff; --ink: #111a15; --ink-2: #45524b; --muted: #75817a;
+  --line: #d6ded9; --grid: #e6ebe7; --accent: #17663f; --accent-soft: #e0eee5;
+  --pitch: #e4efe8; --pitch-line: #b4cbbd;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --base: #8b938e; --muted-bar: #ccd3cf;
+  --team0: #2a78d6; --team1: #eb6834; --good: #0b7a2e; --warn: #9a5b00;
+  --font-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+ background: #ffffff; }
+p, .note, li { max-width: 72ch; }
+a { color: var(--accent); }
+code { font: 0.9em var(--font-mono); }
+.eyebrow { font: 600 12px/1.4 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--accent); margin: 0 0 8px; max-width: none; }
+h1, h2 { font-family: var(--font-display); font-stretch: 82%; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(44px, 8vw, 80px); font-weight: 800; line-height: 0.95; letter-spacing: -0.01em; }
+h2 { font-size: clamp(26px, 4vw, 34px); font-weight: 750; line-height: 1.1; margin-bottom: 16px; }
+h3 { font-size: 19px; font-weight: 600; margin: 44px 0 10px; text-wrap: balance; }
+h4 { font-size: 16px; font-weight: 600; margin: 28px 0 6px; }
+.lede { font-size: 19px; line-height: 1.55; color: var(--ink-2); margin: 18px 0 28px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile-value { font: 750 34px/1.1 var(--font-display); font-stretch: 85%; }
+.tile-label { font-weight: 600; font-size: 14px; margin-top: 4px; }
+.tile-note { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 24px; font-size: 14px; }
+.toc a { color: var(--ink-2); text-decoration: none; border-bottom: 1px solid var(--line); }
+.figure { margin: 18px 0; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; padding: 16px 16px 12px; }
+.chart { overflow-x: auto; }
+.chart svg { display: block; width: 100%; height: auto; min-width: 540px; }
+figcaption { font-size: 13.5px; color: var(--ink-2); margin-top: 10px; max-width: 80ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+.key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.key-line { margin-right: 6px; vertical-align: 0; }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.axis { stroke: var(--line); stroke-width: 1.4; }
+.tick { fill: var(--muted); font: 12px var(--font-mono); }
+.axis-title { fill: var(--ink-2); font: 12.5px var(--font-body); }
+.line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.err { stroke-width: 1.6; opacity: 0.7; }
+.ref { stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.dot { stroke: var(--surface); stroke-width: 2; }
+.hit { fill: transparent; }
+.direct { fill: var(--ink-2); font: 12.5px var(--font-body); }
+.value { fill: var(--ink-2); font: 12px var(--font-mono); }
+.group-label { fill: var(--ink-2); font: 13px var(--font-body); }
+.group-label.strong { fill: var(--ink); font-weight: 600; }
+.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.4; }
+.box.accent { fill: var(--accent-soft); stroke: var(--accent); }
+.lbl { fill: var(--ink); font: 13px var(--font-body); }
+.lbl.strong { font-weight: 600; }
+.lbl.muted { fill: var(--muted); }
+.lbl.small { font-size: 11.5px; }
+.flow { stroke: var(--ink-2); stroke-width: 1.6; fill: none; }
+.flow.thin { stroke-width: 1.2; }
+.arrowhead { fill: var(--ink-2); }
+.obs { fill: var(--team0); }
+.fut { fill: var(--surface); stroke: var(--team0); stroke-width: 2; stroke-dasharray: 3 2; }
+.now { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.brace { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+.pitch { fill: var(--pitch); stroke: var(--pitch-line); stroke-width: 1.5; }
+.pitch-line { fill: none; stroke: var(--pitch-line); stroke-width: 1.2; }
+.edge { stroke: var(--ink-2); stroke-width: 0.6; opacity: 0.22; }
+.edge.strong { stroke: var(--ink); stroke-width: 1.4; opacity: 0.9; }
+circle.focus { stroke: var(--ink); stroke-width: 2.5; }
+.trail { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.trail.ghost { opacity: 0.45; stroke-dasharray: 5 4; }
+.ghost-dot { fill: none; stroke-width: 2; opacity: 0.6; }
+.trail.dashed { stroke-dasharray: 6 4; }
+.trail.after { stroke: var(--ink); }
+.attn { stroke: var(--ink); opacity: 0.5; stroke-linecap: round; }
+.trail-thin { fill: none; stroke-width: 1.4; opacity: 0.55; }
+.forecast { fill: none; stroke-width: 1.6; stroke-dasharray: 4 3; }
+.ball { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5; }
+.halo { paint-order: stroke; stroke: var(--pitch); stroke-width: 4px; }
+.table-wrap { overflow-x: auto; margin: 14px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font: 600 11.5px/1.3 var(--font-mono); text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--muted); border-bottom: 1.5px solid var(--line); padding: 8px 10px; }
+td { border-bottom: 1px solid var(--grid); padding: 9px 10px; vertical-align: top; }
+.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--muted); }
+.pill { display: inline-block; font: 500 12px/1.6 var(--font-body); padding: 1px 9px;
+  border-radius: 999px; white-space: nowrap; border: 1px solid currentColor; }
+.pill.done, .pill.kept, .pill.test { color: var(--good); }
+.pill.dropped, .pill.base { color: var(--muted); }
+.pill.pending, .pill.open, .pill.partial, .pill.running { color: var(--warn); }
+.callout.status { margin: 16px 0 0; font-size: 14px; border-left-color: var(--warn); }
+.takeaway { background: var(--accent-soft); border-radius: 8px; padding: 12px 16px; max-width: none; }
+.takeaway ul { margin: 6px 0 0; padding-left: 20px; }
+.takeaway li { margin: 4px 0; max-width: none; }
+.callout { border: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--surface);
+  padding: 14px 16px; border-radius: 8px; margin-top: 20px; }
+.note { font-size: 14px; color: var(--ink-2); }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 32px; }
+.two-col > div { min-width: 0; }
+.formula, .code { font: 13px/1.55 var(--font-mono); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+ul.check { list-style: none; padding: 0; margin: 0; }
+ul.check li { position: relative; padding: 8px 0 8px 28px; border-bottom: 1px solid var(--grid); max-width: none; }
+ul.todo li { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }</style><defs><marker id="a-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs><rect class="box" x="10" y="40" width="150" height="56" rx="8"/><text class="lbl strong" x="85.0" y="66.0" text-anchor="middle">each player's 2 s</text><text class="lbl muted small" x="85.0" y="83.0" text-anchor="middle">7 numbers per frame</text><rect class="box" x="10" y="160" width="150" height="56" rx="8"/><text class="lbl strong" x="85.0" y="186.0" text-anchor="middle">the ball's 2 s</text><text class="lbl muted small" x="85.0" y="203.0" text-anchor="middle">4 numbers per frame</text><rect class="box" x="205" y="40" width="110" height="56" rx="8"/><text class="lbl strong" x="260.0" y="66.0" text-anchor="middle">GRU</text><text class="lbl muted small" x="260.0" y="83.0" text-anchor="middle">memory of path</text><rect class="box" x="205" y="160" width="110" height="56" rx="8"/><text class="lbl strong" x="260.0" y="186.0" text-anchor="middle">GRU</text><text class="lbl muted small" x="260.0" y="203.0" text-anchor="middle">ball state</text><rect class="box accent" x="360" y="40" width="130" height="56" rx="8"/><text class="lbl strong" x="425.0" y="66.0" text-anchor="middle">read the ball</text><text class="lbl muted small" x="425.0" y="83.0" text-anchor="middle">one way only</text><rect class="box accent" x="535" y="30" width="170" height="76" rx="8"/><text class="lbl strong" x="620.0" y="66.0" text-anchor="middle">message rounds</text><text class="lbl muted small" x="620.0" y="83.0" text-anchor="middle">mean or attention</text><rect class="box" x="750" y="40" width="140" height="56" rx="8"/><text class="lbl strong" x="820.0" y="66.0" text-anchor="middle">decoder</text><text class="lbl muted small" x="820.0" y="83.0" text-anchor="middle">10 future (x, y)</text><line class="flow" x1="160" y1="68" x2="203" y2="68" marker-end="url(#a-model)"/><line class="flow" x1="160" y1="188" x2="203" y2="188" marker-end="url(#a-model)"/><line class="flow" x1="315" y1="68" x2="358" y2="68" marker-end="url(#a-model)"/><path class="flow" d="M315,188 H425 V98" marker-end="url(#a-model)"/><text class="lbl small" x="417" y="150" text-anchor="end">ball → player only</text><line class="flow" x1="490" y1="68" x2="533" y2="68" marker-end="url(#a-model)"/><line class="flow" x1="705" y1="68" x2="748" y2="68" marker-end="url(#a-model)"/><path class="flow" d="M590,30 C590,6 650,6 650,28" marker-end="url(#a-model)"/><text class="lbl small" x="620" y="6" text-anchor="middle" dy="-0">×3</text><text class="lbl muted small" x="620" y="128" text-anchor="middle">each player hears from the players</text><text class="lbl muted small" x="620" y="143" text-anchor="middle">its graph connects it to; each message</text><text class="lbl muted small" x="620" y="158" text-anchor="middle">carries relative position, relative</text><text class="lbl muted small" x="620" y="173" text-anchor="middle">velocity, and same team or not</text></svg>

@@ -1,0 +1,14 @@
+{
+  "neighbors": "all",
+  "ball": "held",
+  "epochs": 40,
+  "batch_size": 128,
+  "learning_rate": 0.001,
+  "hidden_size": 64,
+  "rounds": 2,
+  "paths": 1,
+  "loss": "distance",
+  "mirror": true,
+  "seed": 0,
+  "commit": "b8384a6-dirty"
+}

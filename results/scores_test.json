@@ -1,0 +1,312 @@
+{
+  "command": "scripts/evaluate.py --split test --runs neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0 neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1 neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2 neighbors-2_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0 neighbors-2_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1 neighbors-2_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2 neighbors-4_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0 neighbors-4_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1 neighbors-4_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2 neighbors-8_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0 neighbors-8_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1 neighbors-8_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2 neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0 neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1 neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2",
+  "commit": "1e51595",
+  "scores": {
+    "stand still": {
+      "128057": {
+        "ade": 2.0590784549713135,
+        "fde": 3.6103317737579346,
+        "travel": 0.0
+      },
+      "132831": {
+        "ade": 2.4099950790405273,
+        "fde": 4.090057373046875,
+        "travel": 0.0
+      },
+      "all": {
+        "ade": 2.2333664894104004,
+        "fde": 3.848590612411499,
+        "travel": 0.0
+      }
+    },
+    "keep moving": {
+      "128057": {
+        "ade": 1.4537369012832642,
+        "fde": 2.6856369972229004,
+        "travel": 1.0554457902908325
+      },
+      "132831": {
+        "ade": 2.2332406044006348,
+        "fde": 4.2058000564575195,
+        "travel": 1.1124250888824463
+      },
+      "all": {
+        "ade": 1.8408886194229126,
+        "fde": 3.4406354427337646,
+        "travel": 1.0855205059051514
+      }
+    },
+    "fitted line": {
+      "128057": {
+        "ade": 1.3414486646652222,
+        "fde": 2.439985990524292,
+        "travel": 0.8459292650222778
+      },
+      "132831": {
+        "ade": 2.043302297592163,
+        "fde": 3.7883553504943848,
+        "travel": 0.8951391577720642
+      },
+      "all": {
+        "ade": 1.69003427028656,
+        "fde": 3.1096622943878174,
+        "travel": 0.8719030618667603
+      }
+    },
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": {
+      "128057": {
+        "ade": 1.1957968473434448,
+        "fde": 2.1814234256744385,
+        "travel": 0.7769886255264282
+      },
+      "132831": {
+        "ade": 1.8181158304214478,
+        "fde": 3.3314366340637207,
+        "travel": 0.8094335198402405
+      },
+      "all": {
+        "ade": 1.5048805475234985,
+        "fde": 2.75258469581604,
+        "travel": 0.7941135168075562
+      }
+    },
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1": {
+      "128057": {
+        "ade": 1.1964200735092163,
+        "fde": 2.1827750205993652,
+        "travel": 0.7805038690567017
+      },
+      "132831": {
+        "ade": 1.8237347602844238,
+        "fde": 3.3342413902282715,
+        "travel": 0.8095175623893738
+      },
+      "all": {
+        "ade": 1.50798499584198,
+        "fde": 2.7546582221984863,
+        "travel": 0.7958178520202637
+      }
+    },
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2": {
+      "128057": {
+        "ade": 1.197007417678833,
+        "fde": 2.1841070652008057,
+        "travel": 0.7780596613883972
+      },
+      "132831": {
+        "ade": 1.8199009895324707,
+        "fde": 3.330059289932251,
+        "travel": 0.8076733946800232
+      },
+      "all": {
+        "ade": 1.5063765048980713,
+        "fde": 2.753251552581787,
+        "travel": 0.7936902642250061
+      }
+    },
+    "neighbors-2_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": {
+      "128057": {
+        "ade": 1.139552354812622,
+        "fde": 2.0655267238616943,
+        "travel": 0.8307912349700928
+      },
+      "132831": {
+        "ade": 1.8173762559890747,
+        "fde": 3.4009435176849365,
+        "travel": 0.9004102945327759
+      },
+      "all": {
+        "ade": 1.476203203201294,
+        "fde": 2.7287700176239014,
+        "travel": 0.8675373792648315
+      }
+    },
+    "neighbors-2_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1": {
+      "128057": {
+        "ade": 1.1433417797088623,
+        "fde": 2.0679783821105957,
+        "travel": 0.8385019302368164
+      },
+      "132831": {
+        "ade": 1.8232671022415161,
+        "fde": 3.4248926639556885,
+        "travel": 0.9273566007614136
+      },
+      "all": {
+        "ade": 1.4810364246368408,
+        "fde": 2.74189829826355,
+        "travel": 0.8854010105133057
+      }
+    },
+    "neighbors-2_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2": {
+      "128057": {
+        "ade": 1.14097261428833,
+        "fde": 2.06878924369812,
+        "travel": 0.8221150040626526
+      },
+      "132831": {
+        "ade": 1.8078360557556152,
+        "fde": 3.393742322921753,
+        "travel": 0.9017507433891296
+      },
+      "all": {
+        "ade": 1.4721800088882446,
+        "fde": 2.7268359661102295,
+        "travel": 0.8641481995582581
+      }
+    },
+    "neighbors-4_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": {
+      "128057": {
+        "ade": 1.109858512878418,
+        "fde": 1.9999223947525024,
+        "travel": 0.817764937877655
+      },
+      "132831": {
+        "ade": 1.777094841003418,
+        "fde": 3.3219854831695557,
+        "travel": 0.8850400447845459
+      },
+      "all": {
+        "ade": 1.4412510395050049,
+        "fde": 2.656533718109131,
+        "travel": 0.853273868560791
+      }
+    },
+    "neighbors-4_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1": {
+      "128057": {
+        "ade": 1.1141040325164795,
+        "fde": 2.008255958557129,
+        "travel": 0.8207160830497742
+      },
+      "132831": {
+        "ade": 1.7923972606658936,
+        "fde": 3.3798391819000244,
+        "travel": 0.913730800151825
+      },
+      "all": {
+        "ade": 1.4509881734848022,
+        "fde": 2.6894614696502686,
+        "travel": 0.8698107600212097
+      }
+    },
+    "neighbors-4_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2": {
+      "128057": {
+        "ade": 1.1096954345703125,
+        "fde": 2.000727891921997,
+        "travel": 0.842186450958252
+      },
+      "132831": {
+        "ade": 1.8070335388183594,
+        "fde": 3.4048686027526855,
+        "travel": 0.9300321936607361
+      },
+      "all": {
+        "ade": 1.4560383558273315,
+        "fde": 2.698103427886963,
+        "travel": 0.8885528445243835
+      }
+    },
+    "neighbors-8_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": {
+      "128057": {
+        "ade": 1.090470790863037,
+        "fde": 1.9566993713378906,
+        "travel": 0.8426375389099121
+      },
+      "132831": {
+        "ade": 1.770783543586731,
+        "fde": 3.32175874710083,
+        "travel": 0.9167617559432983
+      },
+      "all": {
+        "ade": 1.4283579587936401,
+        "fde": 2.634665012359619,
+        "travel": 0.8817614912986755
+      }
+    },
+    "neighbors-8_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1": {
+      "128057": {
+        "ade": 1.0893958806991577,
+        "fde": 1.9561827182769775,
+        "travel": 0.8178998231887817
+      },
+      "132831": {
+        "ade": 1.7531630992889404,
+        "fde": 3.2978451251983643,
+        "travel": 0.8996469378471375
+      },
+      "all": {
+        "ade": 1.4190654754638672,
+        "fde": 2.622528076171875,
+        "travel": 0.8610473275184631
+      }
+    },
+    "neighbors-8_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2": {
+      "128057": {
+        "ade": 1.0911791324615479,
+        "fde": 1.962580919265747,
+        "travel": 0.8341996669769287
+      },
+      "132831": {
+        "ade": 1.7815529108047485,
+        "fde": 3.3667006492614746,
+        "travel": 0.9283250570297241
+      },
+      "all": {
+        "ade": 1.434063196182251,
+        "fde": 2.6599459648132324,
+        "travel": 0.8838806748390198
+      }
+    },
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": {
+      "128057": {
+        "ade": 1.0752121210098267,
+        "fde": 1.9275490045547485,
+        "travel": 0.8180984258651733
+      },
+      "132831": {
+        "ade": 1.7638825178146362,
+        "fde": 3.3122801780700684,
+        "travel": 0.9051780104637146
+      },
+      "all": {
+        "ade": 1.417250156402588,
+        "fde": 2.6152844429016113,
+        "travel": 0.8640605807304382
+      }
+    },
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1": {
+      "128057": {
+        "ade": 1.0789172649383545,
+        "fde": 1.9340028762817383,
+        "travel": 0.8310539126396179
+      },
+      "132831": {
+        "ade": 1.7562705278396606,
+        "fde": 3.317134380340576,
+        "travel": 0.9260035157203674
+      },
+      "all": {
+        "ade": 1.4153344631195068,
+        "fde": 2.620944023132324,
+        "travel": 0.8811700344085693
+      }
+    },
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2": {
+      "128057": {
+        "ade": 1.0779492855072021,
+        "fde": 1.930249810218811,
+        "travel": 0.8430083394050598
+      },
+      "132831": {
+        "ade": 1.7616724967956543,
+        "fde": 3.3230881690979004,
+        "travel": 0.9327142238616943
+      },
+      "all": {
+        "ade": 1.4175301790237427,
+        "fde": 2.622012138366699,
+        "travel": 0.8903566598892212
+      }
+    }
+  }
+}

@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 150" role="img" aria-label="Two seconds observed, two seconds forecast, at five frames per second"><style>svg {
+  --bg: #f3f6f4; --surface: #ffffff; --ink: #111a15; --ink-2: #45524b; --muted: #75817a;
+  --line: #d6ded9; --grid: #e6ebe7; --accent: #17663f; --accent-soft: #e0eee5;
+  --pitch: #e4efe8; --pitch-line: #b4cbbd;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --base: #8b938e; --muted-bar: #ccd3cf;
+  --team0: #2a78d6; --team1: #eb6834; --good: #0b7a2e; --warn: #9a5b00;
+  --font-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+ background: #ffffff; }
+p, .note, li { max-width: 72ch; }
+a { color: var(--accent); }
+code { font: 0.9em var(--font-mono); }
+.eyebrow { font: 600 12px/1.4 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--accent); margin: 0 0 8px; max-width: none; }
+h1, h2 { font-family: var(--font-display); font-stretch: 82%; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(44px, 8vw, 80px); font-weight: 800; line-height: 0.95; letter-spacing: -0.01em; }
+h2 { font-size: clamp(26px, 4vw, 34px); font-weight: 750; line-height: 1.1; margin-bottom: 16px; }
+h3 { font-size: 19px; font-weight: 600; margin: 44px 0 10px; text-wrap: balance; }
+h4 { font-size: 16px; font-weight: 600; margin: 28px 0 6px; }
+.lede { font-size: 19px; line-height: 1.55; color: var(--ink-2); margin: 18px 0 28px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile-value { font: 750 34px/1.1 var(--font-display); font-stretch: 85%; }
+.tile-label { font-weight: 600; font-size: 14px; margin-top: 4px; }
+.tile-note { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 24px; font-size: 14px; }
+.toc a { color: var(--ink-2); text-decoration: none; border-bottom: 1px solid var(--line); }
+.figure { margin: 18px 0; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; padding: 16px 16px 12px; }
+.chart { overflow-x: auto; }
+.chart svg { display: block; width: 100%; height: auto; min-width: 540px; }
+figcaption { font-size: 13.5px; color: var(--ink-2); margin-top: 10px; max-width: 80ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+.key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.key-line { margin-right: 6px; vertical-align: 0; }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.axis { stroke: var(--line); stroke-width: 1.4; }
+.tick { fill: var(--muted); font: 12px var(--font-mono); }
+.axis-title { fill: var(--ink-2); font: 12.5px var(--font-body); }
+.line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.err { stroke-width: 1.6; opacity: 0.7; }
+.ref { stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.dot { stroke: var(--surface); stroke-width: 2; }
+.hit { fill: transparent; }
+.direct { fill: var(--ink-2); font: 12.5px var(--font-body); }
+.value { fill: var(--ink-2); font: 12px var(--font-mono); }
+.group-label { fill: var(--ink-2); font: 13px var(--font-body); }
+.group-label.strong { fill: var(--ink); font-weight: 600; }
+.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.4; }
+.box.accent { fill: var(--accent-soft); stroke: var(--accent); }
+.lbl { fill: var(--ink); font: 13px var(--font-body); }
+.lbl.strong { font-weight: 600; }
+.lbl.muted { fill: var(--muted); }
+.lbl.small { font-size: 11.5px; }
+.flow { stroke: var(--ink-2); stroke-width: 1.6; fill: none; }
+.flow.thin { stroke-width: 1.2; }
+.arrowhead { fill: var(--ink-2); }
+.obs { fill: var(--team0); }
+.fut { fill: var(--surface); stroke: var(--team0); stroke-width: 2; stroke-dasharray: 3 2; }
+.now { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.brace { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+.pitch { fill: var(--pitch); stroke: var(--pitch-line); stroke-width: 1.5; }
+.pitch-line { fill: none; stroke: var(--pitch-line); stroke-width: 1.2; }
+.edge { stroke: var(--ink-2); stroke-width: 0.6; opacity: 0.22; }
+.edge.strong { stroke: var(--ink); stroke-width: 1.4; opacity: 0.9; }
+circle.focus { stroke: var(--ink); stroke-width: 2.5; }
+.trail { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.trail.ghost { opacity: 0.45; stroke-dasharray: 5 4; }
+.ghost-dot { fill: none; stroke-width: 2; opacity: 0.6; }
+.trail.dashed { stroke-dasharray: 6 4; }
+.trail.after { stroke: var(--ink); }
+.attn { stroke: var(--ink); opacity: 0.5; stroke-linecap: round; }
+.trail-thin { fill: none; stroke-width: 1.4; opacity: 0.55; }
+.forecast { fill: none; stroke-width: 1.6; stroke-dasharray: 4 3; }
+.ball { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5; }
+.halo { paint-order: stroke; stroke: var(--pitch); stroke-width: 4px; }
+.table-wrap { overflow-x: auto; margin: 14px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font: 600 11.5px/1.3 var(--font-mono); text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--muted); border-bottom: 1.5px solid var(--line); padding: 8px 10px; }
+td { border-bottom: 1px solid var(--grid); padding: 9px 10px; vertical-align: top; }
+.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--muted); }
+.pill { display: inline-block; font: 500 12px/1.6 var(--font-body); padding: 1px 9px;
+  border-radius: 999px; white-space: nowrap; border: 1px solid currentColor; }
+.pill.done, .pill.kept, .pill.test { color: var(--good); }
+.pill.dropped, .pill.base { color: var(--muted); }
+.pill.pending, .pill.open, .pill.partial, .pill.running { color: var(--warn); }
+.callout.status { margin: 16px 0 0; font-size: 14px; border-left-color: var(--warn); }
+.takeaway { background: var(--accent-soft); border-radius: 8px; padding: 12px 16px; max-width: none; }
+.takeaway ul { margin: 6px 0 0; padding-left: 20px; }
+.takeaway li { margin: 4px 0; max-width: none; }
+.callout { border: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--surface);
+  padding: 14px 16px; border-radius: 8px; margin-top: 20px; }
+.note { font-size: 14px; color: var(--ink-2); }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 32px; }
+.two-col > div { min-width: 0; }
+.formula, .code { font: 13px/1.55 var(--font-mono); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+ul.check { list-style: none; padding: 0; margin: 0; }
+ul.check li { position: relative; padding: 8px 0 8px 28px; border-bottom: 1px solid var(--grid); max-width: none; }
+ul.todo li { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }</style><defs><marker id="a-task" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs><circle class="obs" cx="40" cy="70" r="6"/><circle class="obs" cx="70" cy="70" r="6"/><circle class="obs" cx="100" cy="70" r="6"/><circle class="obs" cx="130" cy="70" r="6"/><circle class="obs" cx="160" cy="70" r="6"/><circle class="obs" cx="190" cy="70" r="6"/><circle class="obs" cx="220" cy="70" r="6"/><circle class="obs" cx="250" cy="70" r="6"/><circle class="obs" cx="280" cy="70" r="6"/><circle class="obs" cx="310" cy="70" r="6"/><line class="now" x1="310" x2="310" y1="24" y2="112"/><text class="lbl strong" x="310" y="16" text-anchor="middle">now</text><circle class="fut" cx="340" cy="70" r="6"/><circle class="fut" cx="370" cy="70" r="6"/><circle class="fut" cx="400" cy="70" r="6"/><circle class="fut" cx="430" cy="70" r="6"/><circle class="fut" cx="460" cy="70" r="6"/><circle class="fut" cx="490" cy="70" r="6"/><circle class="fut" cx="520" cy="70" r="6"/><circle class="fut" cx="550" cy="70" r="6"/><circle class="fut" cx="580" cy="70" r="6"/><circle class="fut" cx="610" cy="70" r="6"/><path class="brace" d="M40,96 v8 h270 v-8"/><text class="lbl" x="175.0" y="128" text-anchor="middle">input: last 2 s of every player and the ball</text><text class="lbl muted" x="175.0" y="144" text-anchor="middle">10 frames at 5 Hz</text><path class="brace" d="M340,96 v8 h270 v-8"/><text class="lbl" x="475.0" y="128" text-anchor="middle">output: every player's next 2 s</text><text class="lbl muted" x="475.0" y="144" text-anchor="middle">10 positions each</text></svg>

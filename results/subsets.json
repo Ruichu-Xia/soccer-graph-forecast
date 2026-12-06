@@ -1,0 +1,56 @@
+{
+  "outfield": {
+    "share": 0.9090707092098648,
+    "fitted line": 1.503409783471527,
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.3391403521081224,
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.191992523285627
+  },
+  "goalkeeper": {
+    "share": 0.09092929079013522,
+    "fitted line": 1.0358662151505844,
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 0.8781506169853794,
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 0.8041550664322359
+  },
+  "0-5 m from ball": {
+    "share": 0.07139123061389371,
+    "fitted line": 1.9824547445255474,
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.6999529197080292,
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.5514350364963503
+  },
+  "5-15 m from ball": {
+    "share": 0.22603818482428795,
+    "fitted line": 1.6489352603234908,
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.4403720421976725,
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.2903922142712234
+  },
+  "15-30 m from ball": {
+    "share": 0.3547370843362846,
+    "fitted line": 1.4746411854365886,
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.3191946841503444,
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.1675815022910307
+  },
+  "30-inf m from ball": {
+    "share": 0.3478335002255338,
+    "fitted line": 1.2176349705824894,
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.0991312875509218,
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 0.9777827083285893
+  },
+  "0-2 m/s": {
+    "share": 0.5181744355611289,
+    "fitted line": 1.2151852856015377,
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.1016220786774933,
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 0.9902121767729468
+  },
+  "2-4 m/s": {
+    "share": 0.35819679717053104,
+    "fitted line": 1.651540456178002,
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.4430359416498104,
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.279022922956242
+  },
+  "4-inf m/s": {
+    "share": 0.12362876726834014,
+    "fitted line": 1.9383988636172043,
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.6945855321947025,
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": 1.5003165517357657
+  }
+}

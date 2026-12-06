@@ -1,0 +1,13 @@
+{
+  "neighbors": "all",
+  "ball": "held",
+  "epochs": 40,
+  "batch_size": 128,
+  "learning_rate": 0.001,
+  "hidden_size": 64,
+  "rounds": 2,
+  "paths": 6,
+  "loss": "distance",
+  "seed": 0,
+  "commit": "aebff18-dirty"
+}

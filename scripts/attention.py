@@ -1,4 +1,4 @@
-"""Measure whom an attention model listens to in each message round, and save one example.
+"""Measure which players an attention model focuses on in each round, and save one example.
 
 Averages every validation edge's attention weight by the sender's rank among the receiver's
 senders (nearest first), by distance, by team, and by whether the sender is the player nearest

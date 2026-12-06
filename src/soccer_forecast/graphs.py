@@ -1,4 +1,4 @@
-"""Decide who gets messages from whom, and package each window as a graph."""
+"""Decide which players are connected, and package each window as a graph."""
 
 import numpy as np
 import torch

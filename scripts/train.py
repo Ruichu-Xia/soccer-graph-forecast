@@ -24,8 +24,8 @@ def parse_args() -> tuple[argparse.Namespace, str]:
     seed, so runs with different settings never share a folder.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--neighbors", default="4", help="how many players each player hears "
-                        "from: 0, a number, or 'all'")
+    parser.add_argument("--neighbors", default="4", help="how many nearby players each player is "
+                        "connected to: 0, a number, or 'all'")
     parser.add_argument("--ball", choices=["held", "original"], default="held")
     parser.add_argument("--epochs", type=int, default=40)  # validation error is flat after ~40
     parser.add_argument("--batch-size", type=int, default=128)
@@ -33,7 +33,7 @@ def parse_args() -> tuple[argparse.Namespace, str]:
     parser.add_argument("--hidden-size", type=int, default=64)
     parser.add_argument("--rounds", type=int, default=2)
     parser.add_argument("--aggregation", choices=["mean", "attention"], default="mean",
-                        help="average the messages a player hears, or weigh them by attention")
+                        help="average the messages a player receives, or weigh them by attention")
     parser.add_argument("--paths", type=int, default=1, help="paths forecast per player")
     parser.add_argument("--loss", choices=["squared", "distance"], default="squared",
                         help="train on squared distance or distance from the real position")

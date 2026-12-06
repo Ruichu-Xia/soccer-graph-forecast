@@ -143,6 +143,7 @@ pre,.scroll{overflow-x:auto}
 
 <section class="band sec"><div class="wrap">
   <h2>Our post, section by section</h2>
+  <p><b>Title:</b> Forecasting Soccer Player Movement with Graph Neural Networks<br><b>Subtitle:</b> How many players does a forecast need, and who reacts when one player moves?</p>
   <p>About 2,250 words including code, with 15 pictures, comes to about 10 minutes by Medium's own
   formula: 265 words a minute, plus 12 seconds for the first image, one second less for each
   image after, and 3 seconds each from the tenth on. Existing files are in the repo's
@@ -264,7 +265,7 @@ document.querySelector("#matrix tbody").innerHTML=body;
 
 const S=[
  ["Hook: when one player moves, who reacts?",150,"The GIF first, then the question and one number: 1.417 m average error on matches the model never saw, 16% below a fitted straight line.",["viewer.gif"],[],"Motivation"],
- ["Why a graph?",180,"Players react to the players near them. A graph lets us choose who hears whom; cite related work [5–8] in two sentences.",["graph_types.png"],[],"Motivation"],
+ ["Why a graph?",180,"Players react to the players near them. A graph lets us choose which players each forecast uses; cite related work [5–8] in two sentences.",["graph_types.png"],[],"Motivation"],
  ["Data and task",220,"SoccerTrack v2 [1]: 10 matches, 5 Hz, 2 s in and 2 s out, split by match. One sentence on the ball track.",["task.png"],[],"Motivation"],
  ["From a moment to a PyG graph",250,"Nodes, edges and edge features, then the code that builds them.",["Data(...) printout"],["nearest_neighbor_edges","to_graph"],"Model · PyG"],
  ["The model, as a ladder",380,"Motion rules, then a GRU alone, then messages averaged, then attention. Name the failure that motivates each rung.",["model.png","equation image"],["PlayerMessages.message"],"Model · PyG"],
@@ -272,7 +273,7 @@ const S=[
  ["It beats physics on unseen matches",200,"Test against the three motion rules, then error by role, ball distance and speed.",["test_vs_baselines.png","error_by_group.png"],[],"Insights"],
  ["The nearest 8 do 91% of the work",150,"The k study, with first and final model, validation and test.",["k_study.png"],[],"Insights"],
  ["What helped and what didn't",150,"The ledger: distance loss, bigger and attention kept; six paths and mirror flip dropped.",["ablations.png"],[],"Insights"],
- ["Who reacts to whom: nearby players, teammates first",350,"The probe, the distance curve with the mean-model control, then where attention looks.",["what_if_probe.png","what_if_player.png","what-if GIF","attention_by_distance.png","attention_example.png"],["influence + Batch.from_data_list"],"Insights · Figures"],
+ ["Who reacts when one player moves: nearby players, teammates first",350,"The probe, the distance curve with the mean-model control, then where attention looks.",["what_if_probe.png","what_if_player.png","what-if GIF","attention_by_distance.png","attention_example.png"],["influence + Batch.from_data_list"],"Insights · Figures"],
  ["Limits and takeaways",100,"Numbered takeaways, the cautious-forecast limit, model probe not causation; links to the Colab and the repo.",[],[],"Insights"]];
 const isNew=f=>!/\.(png|gif)$/.test(f);
 document.getElementById("strip").innerHTML=S.map(([t,w,d,f,c,r])=>`<div class="s"><div><h4>${t}</h4><div class="words" style="width:${w/380*100}%"></div><span class="wn">${w} words</span></div><p>${d}<br><span class="tag">${r}</span></p><div class="chips">${f.map(x=>`<span class="chip${isNew(x)?" new":""}">${x}</span>`).join("")}${c.map(x=>`<span class="chip code">${x}</span>`).join("")}</div></div>`).join("");

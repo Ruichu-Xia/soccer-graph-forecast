@@ -121,8 +121,8 @@ class PlayerMessages(MessagePassing):
 
     def forward(self, h, edge_index, edge_attr) -> torch.Tensor:
         """Update every player's state from the messages it receives."""
-        heard = self.propagate(edge_index, h=h, edge_attr=edge_attr)
-        return h + self.update_net(torch.cat([h, heard], dim=-1))
+        received = self.propagate(edge_index, h=h, edge_attr=edge_attr)
+        return h + self.update_net(torch.cat([h, received], dim=-1))
 
     def message(self, h_i, h_j, edge_attr, index, ptr, size_i) -> torch.Tensor:
         """Compute what sender j tells receiver i, weighted by its attention if used."""
@@ -168,7 +168,7 @@ class Forecaster(nn.Module):
         return paths, self.path_scores(h)
 
     def encode(self, batch) -> torch.Tensor:
-        """Summarise each player's history, the ball, and the messages heard, (players, size)."""
+        """Summarise each player's history, the ball, and the messages received, (players, size)."""
         _, h = self.player_encoder(player_features(batch))
         _, h_ball = self.ball_encoder(ball_features(batch))
         h, h_ball = h[0], h_ball[0][batch.batch]  # one ball state per player

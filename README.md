@@ -1,6 +1,6 @@
-# Soccer Graph Forecast
+# Forecasting Soccer Player Movement with Graph Neural Networks
 
-Forecasting soccer player movement with graph neural networks on
+How many players does a forecast need, and who reacts when one player moves? A Stanford CS224W project on
 [SoccerTrack v2](https://huggingface.co/datasets/atomscott/soccertrack-v2).
 
 Given the last 2 seconds of every player and the ball, the model predicts where each
@@ -25,7 +25,7 @@ settings, mean of 3 seeds.
 | Graph model, nearest 8 | 1.169 | 1.427 |
 | Graph model, everyone | **1.156** | **1.417** |
 
-- The nearest 8 players give 91% of the gain from hearing everyone (88% on test).
+- The nearest 8 players give 91% of the gain from connecting every player (88% on test).
 - Move one player 1 m and the final model's forecasts within 5 m change 2.12 cm, against
   0.43 cm at 20–40 m (5.0×). A mean-aggregation model of the same size spreads the change
   evenly (1.1×), so attention is what makes the reaction local.
@@ -70,9 +70,9 @@ uv run python scripts/train.py --neighbors all --loss distance --hidden-size 128
     --aggregation attention --seed 0  # the final model (about an hour on an M1 Max)
 scripts/run_study.sh  # the first model's study: every graph size and ball version, 3 seeds
 uv run python scripts/results.py  # each version's scores, averaged over seeds
-uv run python scripts/what_if.py --run <run folder> --group player --move 1  # who reacts to whom
+uv run python scripts/what_if.py --run <run folder> --group player --move 1  # who reacts when one player moves
 uv run python scripts/what_if_summary.py  # summarise every saved probe into results/
-uv run python scripts/attention.py  # whom the attention model listens to, by round
+uv run python scripts/attention.py  # which players the attention model focuses on, by round
 uv run python scripts/subsets.py --runs <run folders>  # error by role, ball, speed
 uv run python scripts/figures.py  # result charts in figures/, from results/
 scripts/render_diagrams.sh  # figures/diagrams/*.svg to PNG (needs Chrome)
@@ -85,7 +85,7 @@ trains on distance instead of squared distance. `--paths 6` forecasts six paths 
 with a score for how likely it is; training updates only the path closest to the real future,
 and the forecast is the most likely path. `--mirror` flips half the training batches top to
 bottom, which leaves the game unchanged. `--aggregation attention` lets each player weigh the
-messages it hears with learned GATv2 scores instead of averaging them. `evaluate.py --split test`
+messages it receives with learned GATv2 scores instead of averaging them. `evaluate.py --split test`
 scores the test matches (M7, M9); it was run once, after every choice was frozen on validation.
 Scores include travel: how far forecasts go relative to how far players really go (below 1
 means cautious). The viewer plays a few minutes of a validation match: each real player moves

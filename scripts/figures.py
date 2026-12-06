@@ -93,7 +93,7 @@ def test_vs_baselines() -> None:
 
 
 def k_study() -> None:
-    """Average error by how many nearest players each player hears from."""
+    """Average error by how many nearest players each player is connected to."""
     first = [mean_sd(seeds(f"neighbors-{k}_ball-held")) for k in KS]
     final = [mean_sd(seeds(f"neighbors-{k}_ball-held_{FINAL}")) for k in KS]
     test = [mean_sd(test_ade(k)) for k in KS]
@@ -105,7 +105,7 @@ def k_study() -> None:
         ax.errorbar(x, [m for m, _ in stats], yerr=[s for _, s in stats], color=color,
                     linestyle=style, marker="o", capsize=3, label=name)
     ax.set_xticks(x, K_LABELS)
-    ax.set_xlabel("other players each player hears from (k nearest)")
+    ax.set_xlabel("nearest players each player is connected to (k)")
     ax.set_ylabel("average error (m)")
     ax.set_title("Most of the gain comes from the nearest few players")
     ax.grid(axis="y", alpha=0.3)
@@ -157,7 +157,7 @@ def what_if(group: str, name: str, title: str, models: list) -> None:
 
 
 def attention_by_distance() -> None:
-    """Average attention a player gives each sender, by distance, in each message round."""
+    """Average attention a player gives each other player, by distance, in each message round."""
     weights = json.loads((RESULTS / "attention_weights.json").read_text())
     fig, ax = plt.subplots(figsize=(8, 4.2))
     for r, color in [("1", GREEN), ("2", ORANGE), ("3", BLUE)]:
@@ -165,8 +165,8 @@ def attention_by_distance() -> None:
                 marker="o", label=f"round {r}")
     ax.axhline(100 * weights["uniform"]["3"], color=GREY, linestyle="--",
                label=f"even share ({100 * weights['uniform']['3']:.1f}%)")
-    ax.set_xlabel("distance between sender and listener (m)")
-    ax.set_ylabel("attention per sender (%)")
+    ax.set_xlabel("distance between the two players (m)")
+    ax.set_ylabel("attention per player (%)")
     ax.set_ylim(bottom=0)
     ax.set_title("Attention starts broad and ends local")
     ax.grid(axis="y", alpha=0.3)
@@ -193,7 +193,7 @@ def points(path: list) -> np.ndarray:
 
 
 def draw_moment(ax, ex: dict, weights: dict[int, float]) -> None:
-    """Draw every player's last 2 s, forecast, and the listener's attention as line widths."""
+    """Draw every player's last 2 s and forecast, with line widths showing one player's attention."""
     now, receiver = points(ex["now"]), ex["receiver"]
     for sender, w in sorted(weights.items(), key=lambda item: item[1]):
         ax.plot(*zip(now[sender], now[receiver]), color=INK, alpha=0.5, linewidth=0.5 + 12 * w,
@@ -204,9 +204,9 @@ def draw_moment(ax, ex: dict, weights: dict[int, float]) -> None:
         ax.plot(history[:, 0], history[:, 1], color=color, alpha=0.5, linewidth=1.2, zorder=3)
         ax.plot(*np.vstack([position, forecast]).T, color=color, linestyle="--", linewidth=1.3,
                 zorder=3)
-        listener = p == receiver
-        ax.scatter(*position, s=120 if listener else 60, color=color, zorder=4,
-                   edgecolor=INK if listener else "white", linewidth=2.5 if listener else 1)
+        focus = p == receiver
+        ax.scatter(*position, s=120 if focus else 60, color=color, zorder=4,
+                   edgecolor=INK if focus else "white", linewidth=2.5 if focus else 1)
     ax.scatter(*points(ex["ball"])[-1], s=40, color=INK, edgecolor="white", zorder=5)
 
 
@@ -221,7 +221,7 @@ def attention_example() -> None:
     draw_pitch(zoom)
     draw_moment(zoom, ex, weights)
     cx, cy = now[receiver]
-    half_w, half_h = 14, 10  # metres shown around the listener in the zoom
+    half_w, half_h = 14, 10  # metres shown around the player nearest the ball in the zoom
     zoom.set_xlim(cx - half_w, cx + half_w)
     zoom.set_ylim(cy - half_h, cy + half_h)
     zoom.add_patch(Rectangle((cx - half_w, cy - half_h), 2 * half_w, 2 * half_h, fill=False,
@@ -232,11 +232,11 @@ def attention_example() -> None:
     for sender in top:
         zoom.annotate(f"{weights[sender]:.0%}", now[sender], xytext=(7, 7),
                       textcoords="offset points", fontweight="bold", zorder=6)
-    zoom.annotate("listener", now[receiver], xytext=(-12, -18), textcoords="offset points",
+    zoom.annotate("nearest the ball", now[receiver], xytext=(-12, -18), textcoords="offset points",
                   fontweight="bold", ha="right", zorder=6)
     share = sum(weights[s] for s in top)
     full.set_title("One validation moment; line width = attention from the player nearest the ball")
-    zoom.set_title(f"Zoom: its 3 most-heard players get {share:.0%} (even: {3 / len(weights):.0%})")
+    zoom.set_title(f"Zoom: the 3 players it watches most get {share:.0%} (even: {3 / len(weights):.0%})")
     save(fig, "attention_example.png")
 
 

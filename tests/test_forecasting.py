@@ -48,15 +48,15 @@ def moved_other_player(data: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     return moved
 
 
-def test_nearest_neighbors_point_at_the_listener():
-    """Each player hears from exactly its k nearest players, never itself."""
+def test_each_player_is_connected_to_its_nearest_players():
+    """Each player gets edges from exactly its k nearest players, never from itself."""
     positions = torch.tensor([[0.0, 0.0], [1.0, 0.0], [3.0, 0.0], [10.0, 0.0]])
     senders, receivers = nearest_neighbor_edges(positions, k=1)
     assert dict(zip(receivers.tolist(), senders.tolist())) == {0: 1, 1: 0, 2: 1, 3: 2}
 
 
 def test_no_neighbors_gives_no_edges():
-    """k=0 is the version where players hear from nobody."""
+    """k=0 is the version where no player is connected to any other."""
     assert nearest_neighbor_edges(torch.zeros((4, 2)), k=0).shape == (2, 0)
 
 

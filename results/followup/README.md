@@ -333,6 +333,29 @@ The first final model gains 2.3% from three seeds; the new one gains 1.0%, so it
 vary less from seed to seed. These averages cost three or twelve forward passes, and the what-if
 and attention analyses use single models, so the headline numbers stay single-model means.
 
+## 9. Demo: move a player
+
+Section 14 of the Colab notebook moves one player in a real moment and shows whose forecast
+changes (`figures/followup/what_if.png`, `figures/followup/what_if.gif`). It has three parts:
+
+- a still picture of the notebook's example moment, for the every-frame model and for the
+  control that averages its messages;
+- an animation that carries the player around a circle of about 6 m, saved in the notebook's
+  output;
+- sliders to choose the model, the moment, the player and where to put them. These need the
+  notebook to be running.
+
+The changes are small next to the pitch, so each arrow is drawn 10 times longer than the change
+it shows; colours and numbers are true sizes. Players are moved by whole grid cells. The example
+moment reacts more than most: its largest change is 73 cm. The same move on 100 moments (the
+ball-nearest player, 5.25 m along the pitch) gives these mean changes in centimetres:
+
+| Distance from the moved player | 0–5 m | 5–10 m | 10–20 m | 20–40 m | 40 m+ |
+|---|---:|---:|---:|---:|---:|
+| Every-frame model (attention) | 20.7 | 15.2 | 8.6 | 5.1 | 2.8 |
+| First final model (attention, 5 Hz) | 19.3 | 15.1 | 8.6 | 3.7 | 2.0 |
+| Control (averages its messages) | 4.7 | 4.7 | 4.4 | 3.8 | 2.3 |
+
 ## What is in this folder
 
 | File | What |
@@ -396,9 +419,10 @@ Every new setting defaults to the first study's behaviour, and the saved checkpo
   under about 0.005 m are not findings. The final recipe has three seeds and the layer
   comparison two.
 - The Colab notebook has a new section 13 that builds the every-frame model, loads the new final
-  runs from this folder and checks their scores; four earlier cells changed so that each moment
-  also carries every frame. Its sections 1–12, the README and every file in `results/` outside
-  this folder still describe the first final model. Section 13 needs this folder to be in the
-  GitHub repository before it can run in Colab.
+  runs from this folder and checks their scores, and a section 14 with the move-a-player demo;
+  four earlier cells changed so that each moment also carries every frame. Its sections 1–12,
+  the README and every file in `results/` outside this folder still describe the first final
+  model. The sliders of section 14 were tested here by calling their function directly; they
+  have not been seen running in Colab.
 - The DFL results are validation scores; there is no DFL test split.
 - All of this is uncommitted in the working tree.

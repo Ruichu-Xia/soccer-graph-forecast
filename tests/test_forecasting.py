@@ -8,15 +8,19 @@ import torch
 from torch_geometric.data import Batch
 
 from soccer_forecast.data import cut_window
-from soccer_forecast.graphs import mirror, nearest_neighbor_edges, to_graph
+from soccer_forecast.graphs import mirror, nearest_neighbor_edges, swap_ends, to_graph
 from soccer_forecast.metrics import path_stats, score, score_matches, summarize
 from soccer_forecast.model import (
+    DISTANCE_SCALE,
     FIT_DAMPING,
+    LIBRARY_LAYERS,
     Forecaster,
     attention_weights,
     fitted_line,
+    fitted_velocity,
     keep_moving,
     path_loss,
+    recent_velocity,
 )
 from soccer_forecast.rollout import roll_out
 from soccer_forecast.what_if import groups_to_move, influence, moved
@@ -220,11 +224,15 @@ def test_everyone_edges_let_players_affect_each_other():
 
 
 def test_what_if_without_edges_changes_only_the_movers_forecast():
-    """With no edges, moving a player changes their own forecast and no one else's, exactly."""
+    """With no edges, moving a player changes their own forecast and no one else's.
+
+    "No change" allows for float rounding: on some machines the same player's forecast differs
+    by about 1e-8 m between two batches.
+    """
     groups = groups_to_move(window()["team"], "player")
     shift, follow = influence(Forecaster(16, 2), window(), k=0, move=1.0, groups=groups)
     others = ~torch.eye(4, dtype=torch.bool)
-    assert (shift[others] == 0).all() and (follow[others] == 0).all()
+    assert (shift[others] < 1e-6).all() and (follow[others].abs() < 1e-6).all()
     assert (shift.diagonal() > 0).all()
 
 
@@ -320,3 +328,98 @@ def test_forecaster_can_fit_one_batch():
         optimizer.step()
         losses.append(loss.item())
     assert losses[-1] < losses[0] / 10
+
+
+def test_swap_ends_flips_every_position_end_to_end_and_swaps_the_teams():
+    """Swapping ends negates x, keeps y, and gives each player the other team's label."""
+    data = window()
+    data["team"] = np.array([0, 0, 1, 1], dtype=np.int8)
+    data["ball"][:, 0] = 5.0
+    batch = batch_of(data, k=2)
+    flipped = swap_ends(batch)
+    flip = torch.tensor([-1.0, 1.0])
+    for name in ("now", "history", "y", "ball"):
+        assert torch.equal(flipped[name], batch[name] * flip)
+    assert flipped.team.tolist() == [1, 1, 0, 0, 1, 1, 0, 0]
+    assert torch.equal(flipped.edge_index, batch.edge_index)
+    assert torch.allclose(fitted_line(flipped), fitted_line(batch) * flip)
+
+
+@pytest.mark.parametrize("layer", LIBRARY_LAYERS)
+def test_library_layers_pass_messages_only_along_edges(layer):
+    """Each PyG layer forecasts every player, and players affect each other only through edges."""
+    model = Forecaster(64, 2, layer=layer, heads=4)
+    assert model(batch_of(window(), k=2)).shape == (8, 10, 2)
+    alone = model(batch_of(window(), k=0))
+    assert torch.allclose(alone[0], model(batch_of(moved_other_player(window()), k=0))[0], atol=1e-6)
+    connected = model(batch_of(window(), k=None))
+    moved = model(batch_of(moved_other_player(window()), k=None))
+    assert not torch.allclose(connected[0], moved[0], atol=1e-6)
+
+
+def test_forecaster_can_forecast_other_lengths():
+    """n_future sets how many steps come out, whatever the length of the history."""
+    data = window()
+    data["future"] = np.concatenate([data["future"], data["future"]], axis=1)  # 20 steps
+    data["history"], data["ball"] = data["history"][:, -4:], data["ball"][-4:]
+    batch = batch_of(data, k=2)
+    assert Forecaster(32, 2, n_future=20)(batch).shape == (8, 20, 2)
+    assert keep_moving(batch).shape == (8, 20, 2)
+
+
+def test_a_single_sample_of_history_has_no_motion():
+    """With only the current position, velocities are zero and the model still forecasts."""
+    data = window()
+    data["history"], data["ball"] = data["history"][:, -1:], data["ball"][-1:]
+    batch = batch_of(data, k=2)
+    assert (recent_velocity(batch) == 0).all()
+    assert Forecaster(32, 2, attention=True)(batch).shape == (8, 10, 2)
+
+
+def test_residual_line_adds_the_fitted_line_to_the_output():
+    """The same weights forecast the fitted line plus what they forecast without it."""
+    batch = batch_of(window(), k=2)
+    torch.manual_seed(0)
+    plain = Forecaster(32, 2)
+    torch.manual_seed(0)
+    residual = Forecaster(32, 2, residual="line")
+    assert torch.allclose(residual(batch), plain(batch) + fitted_line(batch), atol=1e-5)
+
+
+def test_decode_steps_sums_each_steps_movement():
+    """With decode="steps" the outputs are movements per step, summed into positions."""
+    batch = batch_of(window(), k=2)
+    torch.manual_seed(0)
+    positions = Forecaster(32, 2)
+    torch.manual_seed(0)
+    steps = Forecaster(32, 2, decode="steps")
+    expected = (positions(batch) / DISTANCE_SCALE).cumsum(dim=1)
+    assert torch.allclose(steps(batch), expected, atol=1e-5)
+
+
+def test_every_frame_history_keeps_velocities_per_step():
+    """A history of every frame gives the same metres-per-step velocities as the 5 Hz one."""
+    data = window()
+    frames = 0.2 * np.arange(46, dtype=np.float32)  # still 1 m per 0.2 s step along x
+    data["history"] = np.stack([np.tile(frames, (4, 1)), np.zeros((4, 46), np.float32)], axis=-1)
+    batch = batch_of(data, k=2)
+    along_x = torch.tensor([1.0, 0.0]).expand(8, 2)
+    assert torch.allclose(recent_velocity(batch, rate=5), along_x)
+    assert torch.allclose(fitted_velocity(batch, rate=5), FIT_DAMPING * along_x, atol=1e-5)
+    assert Forecaster(32, 2, rate=5)(batch).shape == (8, 10, 2)
+
+
+def test_training_on_every_future_frame_still_forecasts_the_steps():
+    """With fine=5 the loss reads every future frame, and the forecast is every fifth output."""
+    data = window()
+    frames = 10.0 + 0.2 * np.arange(1, 51, dtype=np.float32)  # 0.2 m per frame after x = 10
+    data["future_fine"] = np.stack([np.tile(frames, (4, 1)), np.zeros((4, 50), np.float32)], axis=-1)
+    batch = batch_of(data, k=2)
+    assert batch.y_fine.shape == (8, 50, 2) and batch.y_fine_present.all()
+    model = Forecaster(32, 2, fine=5)
+    paths, _ = model.forward_paths(batch)
+    assert paths.shape == (8, 1, 50, 2)
+    assert torch.allclose(model(batch), paths[:, 0, 4::5], atol=1e-6)
+    expected = (paths[:, 0] - batch.y_fine).norm(dim=-1).mean()
+    assert path_loss(model, batch, "distance").item() == pytest.approx(expected.item(), rel=1e-5)
+    assert torch.equal(mirror(batch).y_fine, batch.y_fine * torch.tensor([1.0, -1.0]))

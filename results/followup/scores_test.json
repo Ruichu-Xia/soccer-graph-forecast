@@ -1,0 +1,210 @@
+{
+  "command": "scripts/evaluate.py --split test --runs neighbors-0_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-0 neighbors-0_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-1 neighbors-0_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-2 neighbors-8_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-0 neighbors-8_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-1 neighbors-8_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-2 neighbors-all_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-0 neighbors-all_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-1 neighbors-all_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-2 --out results/followup/scores_test.json",
+  "commit": "d25fcf7-dirty",
+  "scores": {
+    "stand still": {
+      "128057": {
+        "ade": 2.0590784549713135,
+        "fde": 3.6103315353393555,
+        "travel": 0.0
+      },
+      "132831": {
+        "ade": 2.4099950790405273,
+        "fde": 4.090057849884033,
+        "travel": 0.0
+      },
+      "all": {
+        "ade": 2.2333662509918213,
+        "fde": 3.848590612411499,
+        "travel": 0.0
+      }
+    },
+    "keep moving": {
+      "128057": {
+        "ade": 1.4537369012832642,
+        "fde": 2.6856369972229004,
+        "travel": 1.0554460287094116
+      },
+      "132831": {
+        "ade": 2.2332403659820557,
+        "fde": 4.2058000564575195,
+        "travel": 1.1124249696731567
+      },
+      "all": {
+        "ade": 1.8408883810043335,
+        "fde": 3.4406354427337646,
+        "travel": 1.0855205059051514
+      }
+    },
+    "fitted line": {
+      "128057": {
+        "ade": 1.3414487838745117,
+        "fde": 2.439985513687134,
+        "travel": 0.8459292650222778
+      },
+      "132831": {
+        "ade": 2.043302297592163,
+        "fde": 3.7883553504943848,
+        "travel": 0.8951390981674194
+      },
+      "all": {
+        "ade": 1.69003427028656,
+        "fde": 3.1096622943878174,
+        "travel": 0.8719030618667603
+      }
+    },
+    "neighbors-0_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-0": {
+      "128057": {
+        "ade": 1.1011288166046143,
+        "fde": 2.0551295280456543,
+        "travel": 0.8033254146575928
+      },
+      "132831": {
+        "ade": 1.702270269393921,
+        "fde": 3.2109851837158203,
+        "travel": 0.8303560614585876
+      },
+      "all": {
+        "ade": 1.3996942043304443,
+        "fde": 2.629192352294922,
+        "travel": 0.8175926804542542
+      }
+    },
+    "neighbors-0_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-1": {
+      "128057": {
+        "ade": 1.1004654169082642,
+        "fde": 2.0536317825317383,
+        "travel": 0.8028838634490967
+      },
+      "132831": {
+        "ade": 1.7012147903442383,
+        "fde": 3.208162546157837,
+        "travel": 0.8297758102416992
+      },
+      "all": {
+        "ade": 1.3988361358642578,
+        "fde": 2.6270368099212646,
+        "travel": 0.8170778751373291
+      }
+    },
+    "neighbors-0_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-2": {
+      "128057": {
+        "ade": 1.1004403829574585,
+        "fde": 2.053873300552368,
+        "travel": 0.8019756078720093
+      },
+      "132831": {
+        "ade": 1.7019593715667725,
+        "fde": 3.2079341411590576,
+        "travel": 0.829138994216919
+      },
+      "all": {
+        "ade": 1.3991934061050415,
+        "fde": 2.6270453929901123,
+        "travel": 0.8163129091262817
+      }
+    },
+    "neighbors-8_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-0": {
+      "128057": {
+        "ade": 0.9815881848335266,
+        "fde": 1.7958879470825195,
+        "travel": 0.8535930514335632
+      },
+      "132831": {
+        "ade": 1.5951213836669922,
+        "fde": 3.086444139480591,
+        "travel": 0.9214679598808289
+      },
+      "all": {
+        "ade": 1.2863084077835083,
+        "fde": 2.4368515014648438,
+        "travel": 0.8894185423851013
+      }
+    },
+    "neighbors-8_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-1": {
+      "128057": {
+        "ade": 0.9801737666130066,
+        "fde": 1.7941045761108398,
+        "travel": 0.8548168540000916
+      },
+      "132831": {
+        "ade": 1.5990129709243774,
+        "fde": 3.1008214950561523,
+        "travel": 0.9259646534919739
+      },
+      "all": {
+        "ade": 1.2875291109085083,
+        "fde": 2.443094253540039,
+        "travel": 0.8923698663711548
+      }
+    },
+    "neighbors-8_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-2": {
+      "128057": {
+        "ade": 0.9803622364997864,
+        "fde": 1.794857382774353,
+        "travel": 0.8524547219276428
+      },
+      "132831": {
+        "ade": 1.601415991783142,
+        "fde": 3.1061837673187256,
+        "travel": 0.9255742430686951
+      },
+      "all": {
+        "ade": 1.2888176441192627,
+        "fde": 2.446135997772217,
+        "travel": 0.8910484910011292
+      }
+    },
+    "neighbors-all_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-0": {
+      "128057": {
+        "ade": 0.9695501923561096,
+        "fde": 1.7688719034194946,
+        "travel": 0.8595870137214661
+      },
+      "132831": {
+        "ade": 1.5847333669662476,
+        "fde": 3.062570571899414,
+        "travel": 0.9268549680709839
+      },
+      "all": {
+        "ade": 1.2750897407531738,
+        "fde": 2.41139554977417,
+        "travel": 0.8950921893119812
+      }
+    },
+    "neighbors-all_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-1": {
+      "128057": {
+        "ade": 0.9685293436050415,
+        "fde": 1.76828932762146,
+        "travel": 0.8599228858947754
+      },
+      "132831": {
+        "ade": 1.5894290208816528,
+        "fde": 3.076850414276123,
+        "travel": 0.9298620223999023
+      },
+      "all": {
+        "ade": 1.276908040046692,
+        "fde": 2.4181947708129883,
+        "travel": 0.8968379497528076
+      }
+    },
+    "neighbors-all_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-2": {
+      "128057": {
+        "ade": 0.9684674143791199,
+        "fde": 1.7675774097442627,
+        "travel": 0.8593893051147461
+      },
+      "132831": {
+        "ade": 1.5807350873947144,
+        "fde": 3.0593295097351074,
+        "travel": 0.9284680485725403
+      },
+      "all": {
+        "ade": 1.2725589275360107,
+        "fde": 2.40913462638855,
+        "travel": 0.8958502411842346
+      }
+    }
+  }
+}

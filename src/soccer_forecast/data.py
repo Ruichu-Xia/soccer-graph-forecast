@@ -22,6 +22,14 @@ TRAIN_MATCHES = ("118575", "118576", "118577", "118578", "128058", "132877")  # 
 VAL_MATCHES = ("117092", "117093")  # M1, M2: every choice is made on these.
 TEST_MATCHES = ("128057", "132831")  # M7, M9: scored once, after every choice is frozen.
 
+# A second dataset, the DFL open Bundesliga matches (see scripts/prepare_dfl.py): train on five
+# matches and choose on two. J03WMX and J03WN1 are first division, the rest second division.
+DFL_TRAIN_MATCHES = ("dfl/J03WMX", "dfl/J03WOH", "dfl/J03WOY", "dfl/J03WPY", "dfl/J03WQQ")
+DFL_VAL_MATCHES = ("dfl/J03WN1", "dfl/J03WR9")
+# The same matches with every position rounded to SoccerTrack's 1.05 m by 0.68 m grid.
+DFL_GRID_TRAIN_MATCHES = tuple(m.replace("dfl/", "dflgrid/") for m in DFL_TRAIN_MATCHES)
+DFL_GRID_VAL_MATCHES = tuple(m.replace("dfl/", "dflgrid/") for m in DFL_VAL_MATCHES)
+
 PROCESSED_DIR = Path("data/processed")
 
 
@@ -82,28 +90,50 @@ def read_half(raw_dir: Path, match_id: str, half: str) -> dict[str, np.ndarray]:
     return {**tracks, "ball": ball, "event_frames": events}
 
 
-def window_starts(n_frames: int) -> np.ndarray:
-    """Return the first frame of each window, one window per second."""
-    return np.arange(0, n_frames - WINDOW_FRAMES + 1, FPS)
+def window_starts(n_frames: int, stride: int = FPS) -> np.ndarray:
+    """Return the first frame of each window: one window per second, or one every stride frames."""
+    return np.arange(0, n_frames - WINDOW_FRAMES + 1, stride)
+
+
+def sample(array: np.ndarray, frames: np.ndarray) -> np.ndarray:
+    """Take the given frames of a per-frame array, with NaN for frames outside the half."""
+    inside = (frames >= 0) & (frames < len(array))
+    out = np.full((len(frames), *array.shape[1:]), np.nan, dtype=array.dtype)
+    out[inside] = array[frames[inside]]
+    return out
 
 
 def cut_window(
-    half: dict[str, np.ndarray], start: int, hold_ball: bool, n_future: int = N_FUTURE
+    half: dict[str, np.ndarray], start: int, hold_ball: bool, n_future: int = N_FUTURE,
+    n_observed: int = N_OBSERVED, history_every: int = SAMPLE_EVERY,
+    future_every: int = SAMPLE_EVERY,
 ) -> dict | None:
     """Cut one window at 5 Hz, or return None if it has no usable players or ball.
 
     Players are those with a position at the last observed frame. Their positions are NaN at
     any other frame where they have no record. The model forecasts N_FUTURE samples; a longer
-    n_future is for scoring chained forecasts.
+    n_future is for scoring chained forecasts and for models trained to forecast further.
+
+    "Now" is always the last frame of the standard 2 s of history after start, whatever
+    n_observed and n_future are. A longer or shorter history ends at the same "now", and a
+    window is kept or dropped by the standard window's rule, so every setting sees exactly
+    the same windows and players. Frames before the half starts or after it ends are NaN.
+
+    history_every is the number of frames between the players' history samples: 5 for the
+    usual 5 Hz, 1 for every recorded frame. The ball and the future stay at 5 Hz. With
+    future_every=1 the window also holds every frame of the future, "future_fine", as extra
+    targets to train on; forecasts are still scored on the 5 Hz future.
 
     The released ball track moves in straight lines toward the next event, so its positions
     after the latest event depend on the future. With hold_ball, the ball stays where it was
     at the latest event instead. A window is kept only if both ball versions are usable, so
     both versions see exactly the same windows.
     """
-    frames = start + SAMPLE_EVERY * np.arange(N_OBSERVED + n_future)
-    observed = frames[:N_OBSERVED]
-    now = observed[-1]
+    now = start + SAMPLE_EVERY * (N_OBSERVED - 1)
+    standard = now - SAMPLE_EVERY * np.arange(N_OBSERVED - 1, -1, -1)
+    observed = now - history_every * np.arange(n_observed - 1, -1, -1)
+    ball_frames = now - SAMPLE_EVERY * np.arange((now - observed[0]) // SAMPLE_EVERY, -1, -1)
+    future = now + SAMPLE_EVERY * np.arange(1, n_future + 1)
 
     present = np.isfinite(half["positions"][now, :, 0])
     if not present.any():
@@ -112,19 +142,29 @@ def cut_window(
     earlier_events = half["event_frames"][half["event_frames"] <= now]
     if len(earlier_events) == 0:
         return None  # no event yet, so there is nowhere to hold the ball
-    held_frames = np.minimum(observed, earlier_events[-1])
-    if not np.isfinite(half["ball"][np.concatenate([observed, held_frames])]).all():
+    latest_event = earlier_events[-1]
+    held_frames = np.minimum(standard, latest_event)
+    if not np.isfinite(half["ball"][np.concatenate([standard, held_frames])]).all():
         return None
-    ball = half["ball"][held_frames if hold_ball else observed]
+    ball = sample(half["ball"],
+                  np.minimum(ball_frames, latest_event) if hold_ball else ball_frames)
+    unseen = ~np.isfinite(ball).all(axis=1)
+    if unseen.any():  # a longer history can reach back before the ball's first record
+        ball[unseen] = ball[np.flatnonzero(~unseen)[0]]
 
-    tracks = half["positions"][frames][:, present].swapaxes(0, 1)  # (players, 20, 2)
-    return {
-        "history": tracks[:, :N_OBSERVED],
-        "future": tracks[:, N_OBSERVED:],
+    frames = np.concatenate([observed, future])
+    tracks = sample(half["positions"], frames)[:, present].swapaxes(0, 1)  # (players, frames, 2)
+    window = {
+        "history": tracks[:, :n_observed],
+        "future": tracks[:, n_observed:],
         "team": half["team"][present],
         "goalkeeper": half["goalkeeper"][present],
-        "ball": ball,  # (10, 2)
+        "ball": ball,  # (ball samples, 2)
     }
+    if future_every != SAMPLE_EVERY:
+        fine = now + future_every * np.arange(1, n_future * SAMPLE_EVERY // future_every + 1)
+        window["future_fine"] = sample(half["positions"], fine)[:, present].swapaxes(0, 1)
+    return window
 
 
 def load_half(match_id: str, half_name: str) -> dict[str, np.ndarray]:
@@ -133,13 +173,17 @@ def load_half(match_id: str, half_name: str) -> dict[str, np.ndarray]:
         return dict(arrays)
 
 
-def load_windows(match_id: str, hold_ball: bool) -> list[dict]:
+def load_windows(
+    match_id: str, hold_ball: bool, n_observed: int = N_OBSERVED, n_future: int = N_FUTURE,
+    stride: int = FPS, history_every: int = SAMPLE_EVERY, future_every: int = SAMPLE_EVERY,
+) -> list[dict]:
     """Cut every usable window from both halves of one match."""
     windows = []
     for half_name in ("1st", "2nd"):
         half = load_half(match_id, half_name)
-        for start in window_starts(len(half["positions"])):
-            window = cut_window(half, start, hold_ball)
+        for start in window_starts(len(half["positions"]), stride):
+            window = cut_window(half, start, hold_ball, n_future, n_observed, history_every,
+                                future_every)
             if window is not None:
                 windows.append(window)
     return windows

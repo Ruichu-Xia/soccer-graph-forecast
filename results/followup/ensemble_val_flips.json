@@ -1,0 +1,25 @@
+{
+  "split": "val",
+  "scores": {
+    "neighbors-all_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-0": {
+      "ade": 1.0423823595046997,
+      "fde": 1.9129327535629272,
+      "travel": 0.8578348755836487
+    },
+    "neighbors-all_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-1": {
+      "ade": 1.0410925149917603,
+      "fde": 1.911537528038025,
+      "travel": 0.8575296401977539
+    },
+    "neighbors-all_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-2": {
+      "ade": 1.0421255826950073,
+      "fde": 1.9124165773391724,
+      "travel": 0.8573489785194397
+    },
+    "average of all": {
+      "ade": 1.0379270315170288,
+      "fde": 1.904693603515625,
+      "travel": 0.8564853668212891
+    }
+  }
+}

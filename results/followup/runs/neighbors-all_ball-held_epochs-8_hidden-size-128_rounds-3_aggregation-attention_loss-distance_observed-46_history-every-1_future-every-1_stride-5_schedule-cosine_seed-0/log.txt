@@ -1,0 +1,8 @@
+epoch   1  train loss 1.1622  val ADE 1.1978  FDE 2.1870  travel 0.78  39 s
+epoch   2  train loss 1.0182  val ADE 1.1550  FDE 2.1149  travel 0.82  41 s
+epoch   3  train loss 0.9889  val ADE 1.1261  FDE 2.0595  travel 0.85  35 s
+epoch   4  train loss 0.9684  val ADE 1.1147  FDE 2.0440  travel 0.80  35 s
+epoch   5  train loss 0.9511  val ADE 1.1075  FDE 2.0314  travel 0.85  35 s
+epoch   6  train loss 0.9381  val ADE 1.0989  FDE 2.0120  travel 0.85  35 s
+epoch   7  train loss 0.9283  val ADE 1.0912  FDE 1.9992  travel 0.84  35 s
+epoch   8  train loss 0.9232  val ADE 1.0898  FDE 1.9969  travel 0.85  35 s

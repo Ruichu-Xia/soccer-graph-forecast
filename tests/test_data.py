@@ -147,3 +147,76 @@ def test_both_ball_versions_keep_the_same_windows():
     half["ball"][65] = np.nan  # in the window at 20, only the released ball reads frame 65
     assert cut_window(half, start=20, hold_ball=True) is None
     assert cut_window(half, start=20, hold_ball=False) is None
+
+
+def test_denser_windows_start_more_often():
+    """A stride below one second gives more, overlapping windows for training."""
+    assert window_starts(WINDOW_FRAMES + 50, stride=10).tolist() == [0, 10, 20, 30, 40, 50]
+
+
+def test_cut_window_keeps_now_for_any_history_and_future():
+    """A longer or shorter history ends at the same "now", and a longer future starts after it."""
+    longer = cut_window(fake_half(), start=50, hold_ball=False, n_future=15, n_observed=15)
+    assert longer["history"][0, :, 0].tolist() == list(range(25, 100, 5))
+    assert longer["future"][0, :, 0].tolist() == list(range(100, 175, 5))
+    assert longer["ball"][:, 0].tolist() == list(range(25, 100, 5))
+    shorter = cut_window(fake_half(), start=50, hold_ball=False, n_observed=2)
+    assert shorter["history"][0, :, 0].tolist() == [90, 95]
+    assert shorter["future"][0, 0, 0] == 100
+
+
+def test_longer_history_is_missing_before_the_half_starts():
+    """Before the half began, players have no position and the ball is where it is first seen."""
+    window = cut_window(fake_half(), start=0, hold_ball=False, n_observed=12)
+    assert np.isnan(window["history"][0, :2]).all()
+    assert window["history"][0, 2:, 0].tolist() == list(range(0, 50, 5))
+    assert window["ball"][:, 0].tolist() == [0, 0, *range(0, 50, 5)]
+
+
+def test_longer_future_is_missing_after_the_half_ends():
+    """Steps past the end of the half are NaN, so they are left out of the error."""
+    window = cut_window(fake_half(), start=100, hold_ball=False, n_future=12)
+    assert window["future"][0, :10, 0].tolist() == list(range(150, 200, 5))
+    assert np.isnan(window["future"][0, 10:]).all()
+
+
+def test_a_window_is_kept_or_dropped_whatever_its_history_and_future():
+    """The standard window's rule decides, so every setting scores the same windows."""
+    half = fake_half()
+    half["ball"][10] = np.nan  # read only by a history longer than the standard one
+    assert cut_window(half, start=20, hold_ball=False, n_observed=14) is not None
+    half["ball"][20] = np.nan  # read by the standard window
+    assert cut_window(half, start=20, hold_ball=False, n_observed=2) is None
+
+
+def test_history_can_hold_every_frame():
+    """With history_every=1 the players' history is every frame; ball and future stay at 5 Hz."""
+    window = cut_window(fake_half(), start=0, hold_ball=False, n_observed=46, history_every=1)
+    assert window["history"][0, :, 0].tolist() == list(range(46))
+    assert window["ball"][:, 0].tolist() == list(range(0, 50, 5))
+    assert window["future"][0, :2, 0].tolist() == [50, 55]
+
+
+def test_window_can_hold_every_future_frame():
+    """With future_every=1 the window also holds every frame of the future, for training."""
+    window = cut_window(fake_half(), start=0, hold_ball=False, future_every=1)
+    assert window["future_fine"][0, :, 0].tolist() == list(range(46, 96))
+    assert window["future"][0, :, 0].tolist() == list(range(50, 100, 5))
+    assert "future_fine" not in cut_window(fake_half(), start=0, hold_ball=False)
+
+
+@pytest.mark.parametrize("settings", [
+    {}, {"n_observed": 46, "history_every": 1}, {"n_observed": 14, "n_future": 12},
+    {"future_every": 1},
+])
+def test_nothing_after_now_reaches_the_model_inputs(settings):
+    """Changing every position after the last observed frame changes only the targets."""
+    half, later = fake_half(), fake_half()
+    later["positions"][96:] += 1000.0  # the window at 50 observes up to frame 95
+    later["ball"][96:] += 1000.0
+    for hold_ball in (True, False):
+        real = cut_window(half, start=50, hold_ball=hold_ball, **settings)
+        changed = cut_window(later, start=50, hold_ball=hold_ball, **settings)
+        np.testing.assert_array_equal(real["history"], changed["history"])
+        np.testing.assert_array_equal(real["ball"], changed["ball"])
+        assert not np.array_equal(real["future"], changed["future"])

@@ -14,7 +14,7 @@ import torch
 from torch_geometric.loader import DataLoader
 
 from soccer_forecast.data import VAL_MATCHES
-from soccer_forecast.graphs import load_graphs, neighbor_count
+from soccer_forecast.graphs import load_graphs, neighbor_count, window_settings
 from soccer_forecast.model import fitted_line, load_trained, recent_velocity
 
 OUTPUT_DIR = Path("outputs")
@@ -51,15 +51,19 @@ def groups(players: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
 def main() -> None:
     """Score every model on every group and save the table."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", nargs="+", required=True, help="run folders in outputs/")
+    parser.add_argument("--runs", nargs="+", required=True,
+                        help="run folders in outputs/; one in another folder is given as a path")
+    parser.add_argument("--out", type=Path, default=OUTPUT_DIR / "subsets.json")
     args = parser.parse_args()
 
     graphs = load_graphs(VAL_MATCHES, k=0, hold_ball=True)
     models = {"fitted line": (fitted_line, graphs)}
     for run in args.runs:
-        model, config = load_trained(OUTPUT_DIR / run)
+        run_dir = Path(run) if Path(run).is_dir() else OUTPUT_DIR / run
+        model, config = load_trained(run_dir)
         k = neighbor_count(config["neighbors"])
-        models[run] = (model, load_graphs(VAL_MATCHES, k, config["ball"] == "held"))
+        models[run_dir.name] = (model, load_graphs(VAL_MATCHES, k, config["ball"] == "held",
+                                                   **window_settings(config)))
 
     errors = {name: player_errors(*model) for name, model in models.items()}
     # Every model sees the same players in the same order, so one set of groups fits all.
@@ -76,7 +80,8 @@ def main() -> None:
     for label, row in table.items():
         values = "  ".join(f"{row[name]:28.3f}" for name in names)
         print(f"{label:18s}  {row['share']:5.2f}  {values}")
-    out = OUTPUT_DIR / "subsets.json"
+    out = args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({label: {k: float(v) for k, v in row.items()}
                                for label, row in table.items()}, indent=2))
     print(f"Saved to {out}")

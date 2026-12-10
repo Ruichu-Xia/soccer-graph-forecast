@@ -1,0 +1,176 @@
+{
+  "command": "scripts/evaluate.py --split dfl-grid-val --runs-dir results/runs --runs neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0 neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1 neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2 neighbors-8_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0 neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0 neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1 neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2 --out outputs/dfl_grid_zero_shot_val.json",
+  "commit": "d25fcf7-dirty",
+  "scores": {
+    "stand still": {
+      "dflgrid/J03WN1": {
+        "ade": 1.7978194952011108,
+        "fde": 3.156935691833496,
+        "travel": 0.0
+      },
+      "dflgrid/J03WR9": {
+        "ade": 1.913584589958191,
+        "fde": 3.3604376316070557,
+        "travel": 0.0
+      },
+      "all": {
+        "ade": 1.8580002784729004,
+        "fde": 3.2627274990081787,
+        "travel": 0.0
+      }
+    },
+    "keep moving": {
+      "dflgrid/J03WN1": {
+        "ade": 1.2746634483337402,
+        "fde": 2.31317138671875,
+        "travel": 1.0535098314285278
+      },
+      "dflgrid/J03WR9": {
+        "ade": 1.3455876111984253,
+        "fde": 2.468496322631836,
+        "travel": 1.0538840293884277
+      },
+      "all": {
+        "ade": 1.3115336894989014,
+        "fde": 2.393918037414551,
+        "travel": 1.0537101030349731
+      }
+    },
+    "fitted line": {
+      "dflgrid/J03WN1": {
+        "ade": 1.1710519790649414,
+        "fde": 2.093836784362793,
+        "travel": 0.8446009159088135
+      },
+      "dflgrid/J03WR9": {
+        "ade": 1.2401214838027954,
+        "fde": 2.2419240474700928,
+        "travel": 0.8451602458953857
+      },
+      "all": {
+        "ade": 1.2069578170776367,
+        "fde": 2.170820713043213,
+        "travel": 0.8449004292488098
+      }
+    },
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": {
+      "dflgrid/J03WN1": {
+        "ade": 0.9805471301078796,
+        "fde": 1.7559409141540527,
+        "travel": 0.7810307145118713
+      },
+      "dflgrid/J03WR9": {
+        "ade": 1.0332144498825073,
+        "fde": 1.8627711534500122,
+        "travel": 0.7915127277374268
+      },
+      "all": {
+        "ade": 1.0079262256622314,
+        "fde": 1.8114771842956543,
+        "travel": 0.7866429090499878
+      }
+    },
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1": {
+      "dflgrid/J03WN1": {
+        "ade": 0.9821249842643738,
+        "fde": 1.7546736001968384,
+        "travel": 0.8005349636077881
+      },
+      "dflgrid/J03WR9": {
+        "ade": 1.0359870195388794,
+        "fde": 1.865502953529358,
+        "travel": 0.8021349906921387
+      },
+      "all": {
+        "ade": 1.0101253986358643,
+        "fde": 1.812288761138916,
+        "travel": 0.8013916015625
+      }
+    },
+    "neighbors-all_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2": {
+      "dflgrid/J03WN1": {
+        "ade": 0.9806172847747803,
+        "fde": 1.7537198066711426,
+        "travel": 0.8165321350097656
+      },
+      "dflgrid/J03WR9": {
+        "ade": 1.036758542060852,
+        "fde": 1.8692378997802734,
+        "travel": 0.8214118480682373
+      },
+      "all": {
+        "ade": 1.0098025798797607,
+        "fde": 1.813772439956665,
+        "travel": 0.8191449046134949
+      }
+    },
+    "neighbors-8_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": {
+      "dflgrid/J03WN1": {
+        "ade": 0.9800567626953125,
+        "fde": 1.7538652420043945,
+        "travel": 0.8129755258560181
+      },
+      "dflgrid/J03WR9": {
+        "ade": 1.0385245084762573,
+        "fde": 1.8739829063415527,
+        "travel": 0.8188397288322449
+      },
+      "all": {
+        "ade": 1.010451316833496,
+        "fde": 1.8163093328475952,
+        "travel": 0.8161153197288513
+      }
+    },
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-0": {
+      "dflgrid/J03WN1": {
+        "ade": 1.0543861389160156,
+        "fde": 1.9055076837539673,
+        "travel": 0.7578931450843811
+      },
+      "dflgrid/J03WR9": {
+        "ade": 1.1167525053024292,
+        "fde": 2.035158157348633,
+        "travel": 0.766607403755188
+      },
+      "all": {
+        "ade": 1.0868077278137207,
+        "fde": 1.972907304763794,
+        "travel": 0.7625588774681091
+      }
+    },
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-1": {
+      "dflgrid/J03WN1": {
+        "ade": 1.052741289138794,
+        "fde": 1.901861548423767,
+        "travel": 0.7690926790237427
+      },
+      "dflgrid/J03WR9": {
+        "ade": 1.1159732341766357,
+        "fde": 2.0313189029693604,
+        "travel": 0.7704195380210876
+      },
+      "all": {
+        "ade": 1.0856127738952637,
+        "fde": 1.9691606760025024,
+        "travel": 0.7698031067848206
+      }
+    },
+    "neighbors-0_ball-held_hidden-size-128_rounds-3_aggregation-attention_loss-distance_seed-2": {
+      "dflgrid/J03WN1": {
+        "ade": 1.0554860830307007,
+        "fde": 1.9071805477142334,
+        "travel": 0.7548417448997498
+      },
+      "dflgrid/J03WR9": {
+        "ade": 1.117660403251648,
+        "fde": 2.0367348194122314,
+        "travel": 0.7633644342422485
+      },
+      "all": {
+        "ade": 1.087807536125183,
+        "fde": 1.9745302200317383,
+        "travel": 0.7594048976898193
+      }
+    }
+  }
+}

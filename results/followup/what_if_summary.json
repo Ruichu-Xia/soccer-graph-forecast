@@ -1,0 +1,32 @@
+{
+  "neighbors-all_ball-held_epochs-16_hidden-size-128_rounds-3_aggregation-attention_loss-distance_mirror-True_observed-46_history-every-1_stride-5_schedule-cosine_velocity-inputs-True_swap-ends-True_seed-0": {
+    "player_move-1": {
+      "shift_cm": 0.8306500315666199,
+      "follow_percent": 0.19916027784347534,
+      "shift_cm_by_distance": {
+        "0-5": 2.7355284690856934,
+        "5-10": 2.041079521179199,
+        "10-20": 1.0955935716629028,
+        "20-40": 0.4779340326786041,
+        "40-inf": 0.24247272312641144
+      },
+      "shift_cm_teammates": 0.9171537756919861,
+      "shift_cm_opponents": 0.7520060539245605,
+      "pairs": 5036768
+    },
+    "team_move-1": {
+      "shift_cm": 4.134436130523682,
+      "follow_percent": 2.5224499702453613,
+      "shift_cm_by_distance": {
+        "0-5": 5.207071304321289,
+        "5-10": 3.9239158630371094,
+        "10-20": 2.908203363418579,
+        "20-40": 1.594909429550171,
+        "40-inf": 0.6787652373313904
+      },
+      "shift_cm_teammates": null,
+      "shift_cm_opponents": 4.134436130523682,
+      "pairs": 239897
+    }
+  }
+}

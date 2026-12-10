@@ -1,0 +1,21 @@
+{
+  "SoccerTrack\n(1.05 m \u00d7 0.68 m grid)": {
+    "Fitted straight line": 1.460896372795105,
+    "Trained on this data, no other players": 1.2970365285873413,
+    "Trained on this data, everyone": 1.1561181942621868
+  },
+  "Bundesliga, rounded\nto the same grid": {
+    "Fitted straight line": 1.2069578170776367,
+    "Trained on SoccerTrack, no other players": 1.086742679278056,
+    "Trained on SoccerTrack, everyone": 1.0092847347259521,
+    "Trained on this data, no other players": 1.0645575523376465,
+    "Trained on this data, everyone": 0.9801533818244934
+  },
+  "Bundesliga,\nas recorded (1 cm)": {
+    "Fitted straight line": 0.9435381293296814,
+    "Trained on SoccerTrack, no other players": 0.9325337211290995,
+    "Trained on SoccerTrack, everyone": 0.891070028146108,
+    "Trained on this data, no other players": 0.5427632331848145,
+    "Trained on this data, everyone": 0.5042892098426819
+  }
+}

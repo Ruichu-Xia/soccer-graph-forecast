@@ -7,3 +7,5 @@ __pycache__/
 /data/raw/
 /outputs/
 /docs/
+/data/processed/dfl/
+/data/processed/dflgrid/

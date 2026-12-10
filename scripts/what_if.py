@@ -11,9 +11,10 @@ from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
+import torch
 
 from soccer_forecast.data import VAL_MATCHES, load_windows
-from soccer_forecast.graphs import neighbor_count
+from soccer_forecast.graphs import neighbor_count, window_settings
 from soccer_forecast.model import load_trained
 from soccer_forecast.what_if import DISTANCE_BINS, groups_to_move, influence
 
@@ -28,6 +29,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--group", choices=["player", "team"], default="player",
                         help="move one player at a time, or one whole team at a time")
     parser.add_argument("--move", type=float, default=1.0, help="metres to move the group")
+    parser.add_argument("--runs-dir", type=Path, default=OUTPUT_DIR, help="where the run is")
     return parser.parse_args()
 
 
@@ -65,15 +67,22 @@ def describe(name: str, pairs: dict[str, np.ndarray], keep: np.ndarray) -> str:
 def main() -> None:
     """Probe the model on every validation window, print a summary, and save the pairs."""
     args = parse_args()
-    run_dir = OUTPUT_DIR / args.run
+    run_dir = args.runs_dir / args.run
     model, config = load_trained(run_dir)
     k = neighbor_count(config["neighbors"])
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = model.to(device)
+
+    def predict(batch) -> torch.Tensor:
+        """Forecast on the fastest device and hand the result back on the CPU."""
+        return model(batch.to(device)).cpu()
 
     parts, own_shift = [], []
     for match_id in VAL_MATCHES:
-        for window in load_windows(match_id, hold_ball=config["ball"] == "held"):
+        for window in load_windows(match_id, hold_ball=config["ball"] == "held",
+                                   **window_settings(config)):
             groups = groups_to_move(window["team"], args.group)
-            shift, follow = influence(model, window, k, args.move, groups)
+            shift, follow = influence(predict, window, k, args.move, groups)
             pairs, own = window_pairs(window, groups, shift, follow)
             parts.append(pairs)
             own_shift.append(own)

@@ -1,0 +1,106 @@
+{
+  "windows": 10907,
+  "share_with_an_action": 0.5800861831851105,
+  "anything_happens_right": 0.752269184927111,
+  "who": {
+    "windows": 6327,
+    "top1": 0.7170855065591908,
+    "top3": 0.8947368421052632,
+    "nearest_to_held_ball": 0.27153469258732416,
+    "same_player_as_latest_event": 0.35008692903429744,
+    "rule_with_latest_event": 0.4469732890785522
+  },
+  "who_by_latest_event": {
+    "after a pass or cross": {
+      "windows": 3375,
+      "top1": 0.6062222222222222,
+      "top3": 0.8536296296296296,
+      "nearest_to_held_ball": 0.004148148148148148,
+      "same_player_as_latest_event": 0.003259259259259259,
+      "rule_with_latest_event": 0.19081481481481483
+    },
+    "after a player takes the ball": {
+      "windows": 2408,
+      "top1": 0.8945182724252492,
+      "top3": 0.9609634551495017,
+      "nearest_to_held_ball": 0.6212624584717608,
+      "same_player_as_latest_event": 0.8891196013289037,
+      "rule_with_latest_event": 0.8891196013289037
+    },
+    "after anything else": {
+      "windows": 544,
+      "top1": 0.6194852941176471,
+      "top3": 0.8566176470588235,
+      "nearest_to_held_ball": 0.38235294117647056,
+      "same_player_as_latest_event": 0.11580882352941177,
+      "rule_with_latest_event": 0.07904411764705882
+    }
+  },
+  "who_by_lead": {
+    "within 0.4 s": {
+      "windows": 1635,
+      "top1": 0.7480122324159021,
+      "top3": 0.9211009174311927,
+      "nearest_to_held_ball": 0.2470948012232416,
+      "same_player_as_latest_event": 0.36085626911314983,
+      "rule_with_latest_event": 0.472782874617737
+    },
+    "0.4 to 1 s ahead": {
+      "windows": 2343,
+      "top1": 0.7187366623986342,
+      "top3": 0.9014084507042254,
+      "nearest_to_held_ball": 0.2680324370465216,
+      "same_player_as_latest_event": 0.34656423388817753,
+      "rule_with_latest_event": 0.4639351259069569
+    },
+    "1 to 2 s ahead": {
+      "windows": 2349,
+      "top1": 0.6939123031077054,
+      "top3": 0.8697318007662835,
+      "nearest_to_held_ball": 0.29203916560238397,
+      "same_player_as_latest_event": 0.34610472541507026,
+      "rule_with_latest_event": 0.41209025117071096
+    }
+  },
+  "what": {
+    "accuracy": 0.8123913387071282,
+    "usual_after_latest_event": 0.784257942152679,
+    "who_and_what_right": 0.625572941362415,
+    "by_class": {
+      "pass": {
+        "count": 3440,
+        "recall": 0.8537790697674419,
+        "precision": 0.843238587424634
+      },
+      "cross": {
+        "count": 165,
+        "recall": 0.43636363636363634,
+        "precision": 0.6486486486486487
+      },
+      "shot": {
+        "count": 84,
+        "recall": 0.21428571428571427,
+        "precision": 0.32142857142857145
+      },
+      "take": {
+        "count": 2494,
+        "recall": 0.838813151563753,
+        "precision": 0.8003060443764346
+      },
+      "win": {
+        "count": 144,
+        "recall": 0.14583333333333334,
+        "precision": 0.3333333333333333
+      }
+    }
+  },
+  "when": {
+    "error_seconds": 0.47020704915441763,
+    "usual_step_error_seconds": 0.740666982772246
+  },
+  "positions": {
+    "ade": 1.0520740747451782,
+    "fde": 1.9318857192993164,
+    "base_ade": 1.0520740747451782
+  }
+}

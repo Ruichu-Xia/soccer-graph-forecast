@@ -8,7 +8,7 @@ from torch_geometric.data import Data
 
 from soccer_forecast.data import FPS, N_FUTURE, N_OBSERVED, SAMPLE_EVERY, load_windows
 
-POSITIONS = ("now", "history", "y", "y_fine", "ball")  # what a flip of the pitch changes
+POSITIONS = ("now", "history", "y", "y_fine", "ball", "ball_y")  # what a flip of the pitch changes
 
 
 def neighbor_count(setting: str) -> int | None:

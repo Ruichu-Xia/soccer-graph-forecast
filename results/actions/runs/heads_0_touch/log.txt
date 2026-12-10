@@ -1,0 +1,4 @@
+epoch   1  train loss 4.2442  val who top-1 0.515  19 s
+epoch   2  train loss 3.9394  val who top-1 0.530  18 s
+epoch   3  train loss 3.8644  val who top-1 0.535  17 s
+epoch   4  train loss 3.8360  val who top-1 0.536  18 s

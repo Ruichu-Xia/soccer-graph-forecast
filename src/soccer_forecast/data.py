@@ -128,6 +128,10 @@ def cut_window(
     after the latest event depend on the future. With hold_ball, the ball stays where it was
     at the latest event instead. A window is kept only if both ball versions are usable, so
     both versions see exactly the same windows.
+
+    The window also says where it is, so that labelled events can be lined up with it: "frame"
+    is "now" and "tracks" are its players' columns in the half's arrays. "ball_future" is the
+    released ball at the forecast steps, whatever hold_ball is. It is a target, never an input.
     """
     now = start + SAMPLE_EVERY * (N_OBSERVED - 1)
     standard = now - SAMPLE_EVERY * np.arange(N_OBSERVED - 1, -1, -1)
@@ -160,6 +164,9 @@ def cut_window(
         "team": half["team"][present],
         "goalkeeper": half["goalkeeper"][present],
         "ball": ball,  # (ball samples, 2)
+        "frame": int(now),  # the frame of "now", to line the window up with labelled events
+        "ball_future": sample(half["ball"], future),  # the released ball, a target only
+        "tracks": np.flatnonzero(present),  # each player's column in the half's arrays
     }
     if future_every != SAMPLE_EVERY:
         fine = now + future_every * np.arange(1, n_future * SAMPLE_EVERY // future_every + 1)

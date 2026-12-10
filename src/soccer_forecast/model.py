@@ -266,7 +266,14 @@ class Forecaster(nn.Module):
 
         There are n_future outputs, or n_future * fine when trained on every frame.
         """
-        h = self.encode(batch)
+        return self.read_paths(self.encode(batch), batch)
+
+    def read_paths(self, h: torch.Tensor, batch) -> tuple[torch.Tensor, torch.Tensor]:
+        """Turn the players' states from encode into every path and its score.
+
+        Separate from encode so that other outputs can be read from the same states without
+        running the network twice.
+        """
         paths = self.decoder(h).view(-1, self.paths, self.n_future * self.fine, 2)
         if self.decode == "steps":
             paths = paths.cumsum(dim=2)  # each output is one step's movement, in metres
@@ -327,7 +334,15 @@ def path_loss(model: Forecaster, batch, loss: str) -> torch.Tensor:
     path this is the plain mean (squared) distance.
     """
     paths, scores = model.forward_paths(batch)
-    fine = getattr(model, "fine", 1) > 1  # then the targets are every frame of the future
+    return paths_loss(paths, scores, batch, loss, getattr(model, "fine", 1) > 1)
+
+
+def paths_loss(paths: torch.Tensor, scores: torch.Tensor, batch, loss: str,
+               fine: bool = False) -> torch.Tensor:
+    """Compute path_loss from paths and scores that are already forecast.
+
+    With fine, the paths hold every frame of the future and are compared with those targets.
+    """
     target = batch.y_fine if fine else batch.y
     distance = (paths - target[:, None]).norm(dim=-1)  # (players, paths, outputs)
     if loss == "squared":

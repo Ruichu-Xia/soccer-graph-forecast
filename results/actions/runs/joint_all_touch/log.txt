@@ -1,0 +1,16 @@
+epoch   1  train loss 5.0958  val who top-1 0.729  val ADE 1.2172  42 s
+epoch   2  train loss 4.5117  val who top-1 0.763  val ADE 1.2002  41 s
+epoch   3  train loss 4.3775  val who top-1 0.765  val ADE 1.1655  41 s
+epoch   4  train loss 4.2889  val who top-1 0.767  val ADE 1.1580  41 s
+epoch   5  train loss 4.2200  val who top-1 0.775  val ADE 1.1395  41 s
+epoch   6  train loss 4.1524  val who top-1 0.774  val ADE 1.1365  41 s
+epoch   7  train loss 4.0921  val who top-1 0.783  val ADE 1.1337  41 s
+epoch   8  train loss 4.0329  val who top-1 0.784  val ADE 1.1306  41 s
+epoch   9  train loss 3.9722  val who top-1 0.789  val ADE 1.1225  41 s
+epoch  10  train loss 3.9125  val who top-1 0.786  val ADE 1.1162  41 s
+epoch  11  train loss 3.8515  val who top-1 0.785  val ADE 1.1132  41 s
+epoch  12  train loss 3.7962  val who top-1 0.783  val ADE 1.1110  41 s
+epoch  13  train loss 3.7478  val who top-1 0.782  val ADE 1.1100  41 s
+epoch  14  train loss 3.7116  val who top-1 0.780  val ADE 1.1081  41 s
+epoch  15  train loss 3.6882  val who top-1 0.780  val ADE 1.1075  41 s
+epoch  16  train loss 3.6781  val who top-1 0.780  val ADE 1.1074  41 s

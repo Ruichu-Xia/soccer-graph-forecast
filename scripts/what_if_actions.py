@@ -11,9 +11,10 @@ Two things are saved for scripts/figures_actions.py:
 - what_if.json: the model's outputs for the moment as recorded and with the player moved,
   and the same change made in every such moment: how the model's chances respond to moves of
   several sizes, and how often the simulated outcome changes.
-- what_if_replay.json: both versions rolled forward with soccer_forecast.simulate, beside what
-  really happened, and how often each player ends up with the ball over repeated runs in which
-  who acts, when and what are drawn by their chances.
+- what_if_replay.json: the moment rolled forward with soccer_forecast.simulate as recorded and
+  in three changed versions (the player starts further away, stands still throughout, or is not
+  on the pitch), beside what really happened, and how often each player ends up with the ball
+  over repeated runs in which who acts, when and what are drawn by their chances.
 
 A simulation shows a plausible continuation under the model. Nothing can check it against what
 would really have happened.
@@ -32,6 +33,7 @@ from torch_geometric.loader import DataLoader
 from soccer_forecast.actions import (
     ACTIONS,
     CROSS,
+    OTHER,
     PASS,
     add_labels,
     label_window,
@@ -49,7 +51,7 @@ from soccer_forecast.data import (
     window_starts,
 )
 from soccer_forecast.graphs import neighbor_count, to_graph
-from soccer_forecast.simulate import on_grid, simulate
+from soccer_forecast.simulate import on_grid, simulate, stand_still, without
 from soccer_forecast.what_if import moved
 
 RESULTS = Path("results/actions")
@@ -130,41 +132,57 @@ def every_moment(model, heads, moments: list, k: int | None, metres: float, devi
     return summary
 
 
+def what_ifs(window: dict, touch: dict, player: int, metres: float, seconds: float) -> dict:
+    """Return the versions of a moment that are played forward: name -> (window, touch, script).
+
+    - recorded: the moment as it was.
+    - moved: the player starts `metres` further from where the ball was last seen.
+    - still: the player stands where they are for the whole simulation.
+    - gone: the player is not on the pitch.
+    """
+    away = moved(window, np.array([player]), away_from_ball(window, player, metres))
+    return {"recorded": (window, touch, None), "moved": (away, touch, None),
+            "still": (window, touch, stand_still(window, player, seconds)),
+            "gone": (*without(window, touch, player), None)}
+
+
 def played_forward(model, heads, moments: list, k: int | None, metres: float, seconds: float,
                    device: str) -> dict:
-    """Simulate many moments as recorded and with the expected next player moved away.
+    """Simulate many moments as recorded and with the expected next player changed.
 
-    In each moment the player the model thinks most likely to act next is moved away from the
-    ball, and both versions are rolled forward with the most likely actions. Returns how often
-    that player makes the first action in each version, how often another player does once
-    they are moved, and how much later they act when they still do.
+    In each moment the player the model thinks most likely to act next is changed in each of
+    the ways of what_ifs, and every version is rolled forward with the most likely actions.
+    Returns, per version, how often that player makes the first action, how often another
+    player does, how often nobody acts, and how much later the player acts when they still do.
     """
     graphs = [add_labels(to_graph(window, k), label) for *_, window, label in moments]
     tops = [int(chance[:-1].argmax()) for chance in who_chances(model, heads, graphs, device)]
-    first = {"recorded": [], "moved": []}  # who acts first and after how many seconds
+    first = collections.defaultdict(list)  # per version: (is it that player, seconds) or None
     for (*_, window, label), top in zip(moments, tops):
         touch = {name: label[name] for name in TOUCH}
-        changed = moved(window, np.array([top]), away_from_ball(window, top, metres))
-        for name, version in (("recorded", window), ("moved", changed)):
-            events = simulate(model, heads, version, touch, k, seconds, device)["events"]
-            now = window["history"].shape[1] - 1
-            first[name].append((events[0][1], (events[0][0] - now) / FPS) if events else None)
-    acts = {name: np.array([action is not None and action[0] == top
-                            for action, top in zip(actions, tops)])
-            for name, actions in first.items()}
-    other = np.array([action is not None and action[0] != top
-                      for action, top in zip(first["moved"], tops)])
-    both = acts["recorded"] & acts["moved"]
-    later = np.array([first["moved"][i][1] - first["recorded"][i][1] for i in np.flatnonzero(both)])
-    return {
-        "moments": len(moments), "metres": metres, "seconds": seconds,
-        "expected_player_acts_first_as_recorded": float(acts["recorded"].mean()),
-        "expected_player_acts_first_when_moved": float(acts["moved"].mean()),
-        "another_player_acts_first_when_moved": float(other.mean()),
-        "nobody_acts_when_moved": float(np.mean([action is None for action in first["moved"]])),
-        "still_first_in_both": float(both.mean()),
-        "seconds_later_when_still_first": float(later.mean()),
-    }
+        now = window["history"].shape[1] - 1
+        versions = what_ifs(window, touch, top, metres, seconds)
+        for name, (version, known, script) in versions.items():
+            run = simulate(model, heads, version, known, k, seconds, device, script=script)
+            if run["events"]:
+                frame, player, _ = run["events"][0]
+                first[name].append((name != "gone" and player == top, (frame - now) / FPS))
+            else:
+                first[name].append(None)
+    summary = {"moments": len(moments), "metres": metres, "seconds": seconds, "versions": {}}
+    theirs = {name: np.array([action is not None and action[0] for action in actions])
+              for name, actions in first.items()}
+    for name, actions in first.items():
+        nobody = np.array([action is None for action in actions])
+        both = np.flatnonzero(theirs["recorded"] & theirs[name])
+        summary["versions"][name] = {
+            "expected_player_first": float(theirs[name].mean()),
+            "another_player_first": float((~theirs[name] & ~nobody).mean()),
+            "nobody_acts": float(nobody.mean()),
+            "seconds_later_when_still_first": float(np.mean(
+                [actions[i][1] - first["recorded"][i][1] for i in both])) if len(both) else None,
+        }
+    return summary
 
 
 def every_step(positions: np.ndarray) -> list:
@@ -220,7 +238,9 @@ def main() -> None:
         print("every moment:", {name: round(value, 3) for name, value in overall.items()})
     forward = played_forward(model, heads, moments[::args.thin], k, args.metres, args.seconds,
                              device)
-    print("played forward:", {name: round(value, 3) for name, value in forward.items()})
+    for name, version in forward["versions"].items():
+        print(f"played forward, {name}:", {key: None if value is None else round(value, 3)
+                                           for key, value in version.items()})
     (RESULTS / "what_if.json").write_text(json.dumps(
         {**moment, "before": before, "after": after, "by_distance": by_distance,
          "played_forward": forward}))
@@ -230,23 +250,44 @@ def main() -> None:
               + f"; real next player {example['actor']}")
 
     steps = round(args.seconds * FPS / SAMPLE_EVERY)
-    real_frames = window["frame"] - (frames - 1) + np.arange(frames + steps * SAMPLE_EVERY)
+    first_frame = window["frame"] - (frames - 1)
+    real_frames = first_frame + np.arange(frames + steps * SAMPLE_EVERY)
     real = sample(half["positions"], real_frames)[:, window["tracks"]].swapaxes(0, 1)
+    events = load_events(match, half_name)
+    seen = (events["frame"] >= first_frame) & (events["frame"] <= real_frames[-1]) & (
+        events["kind"] != OTHER) & np.isin(events["track"], window["tracks"])
     replay = {**moment, "seconds": args.seconds, "team": window["team"].tolist(),
               "history_steps": (frames - 1) // SAMPLE_EVERY,
               "real": {"positions": every_step(real),
-                       "ball": spots(sample(half["ball"], real_frames[::SAMPLE_EVERY]))}}
-    for name, version in (("recorded", window), ("moved", changed)):
-        run = simulate(model, heads, version, touch, k, args.seconds, device)
+                       "ball": spots(sample(half["ball"], real_frames[::SAMPLE_EVERY])),
+                       "events": [[int(frame - first_frame) // SAMPLE_EVERY,
+                                   int(np.flatnonzero(window["tracks"] == track)[0]),
+                                   ACTIONS[kind]]
+                                  for frame, track, kind in zip(events["frame"][seen],
+                                                                events["track"][seen],
+                                                                events["kind"][seen])]}}
+    versions = what_ifs(window, touch, mover, args.metres, args.seconds)
+    for name, (version, known, script) in versions.items():
+        # With the player gone the others are renumbered: give them back their own numbers.
+        number = (lambda player: int(player) + (player >= mover)) if name == "gone" else int
+        run = simulate(model, heads, version, known, k, args.seconds, device, script=script)
         ends = collections.Counter()
         for seed in range(args.runs):
-            drawn = simulate(model, heads, version, touch, k, args.seconds, device,
-                             torch.Generator().manual_seed(seed))
-            ends[holder(drawn, touch)] += 1
+            drawn = simulate(model, heads, version, known, k, args.seconds, device,
+                             torch.Generator().manual_seed(seed), script)
+            last = holder(drawn, known)
+            ends[None if last is None else number(last)] += 1
+        positions = every_step(run["positions"])
+        if name == "gone":
+            positions.insert(mover, [None] * len(positions[0]))
         replay[name] = {
-            "positions": every_step(run["positions"]), "ball": spots(run["ball"]),
-            "events": [[int(frame) // SAMPLE_EVERY, int(player), ACTIONS[action]]
+            "positions": positions, "ball": spots(run["ball"]), "put_off": run["put_off"],
+            "events": [[int(frame) // SAMPLE_EVERY, number(player), ACTIONS[action]]
                        for frame, player, action in run["events"]],
+            "looks": [[int(frame) // SAMPLE_EVERY, None if player is None else number(player),
+                       round(chance, 3), None if at is None else int(at) // SAMPLE_EVERY,
+                       None if action is None else ACTIONS[action]]
+                      for frame, player, chance, at, action in run["looks"]],
             "ends_with": {str(player): count for player, count in ends.most_common()},
         }
         print(f"simulated, {name}: actions "

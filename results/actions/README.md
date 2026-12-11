@@ -51,7 +51,8 @@ The saved position model itself scores 1.0518 ± 0.0007 m over the same 3 seeds.
   about 4 seconds (4.7 m from the real positions, against 7.2 m if nobody moved) and then fades.
   Moving the player it expects to act next 8 m away takes a third off their chance, and in the
   simulation another player then acts first in 30% of moments; moving a far player changes next
-  to nothing. A picture and a replay of one such what-if are in `figures/actions/`.
+  to nothing. A change can also last ("stands still") or remove a player. A picture and a
+  replay of one such what-if are in `figures/actions/`.
 
 The chart: `figures/actions/who_acts_next.png`. Four example moments from the model trained on
 all three together, chosen by position in the list and not by hand: `figures/actions/examples.png`.
@@ -257,7 +258,10 @@ model's own output, by repeating three things:
 2. **Move.** Every player follows their forecast path until that action, or for one second if
    no action comes sooner.
 3. **Act.** At the action the ball is at that player, who becomes "the latest event" the next
-   look is told about.
+   look is told about. The ball cannot jump: an action is put off while the ball would have
+   had to travel faster than 23 m/s from where it was last touched. Between two events the
+   recorded ball is faster than that after only 1% of the passes, crosses and shots in the
+   training matches.
 
 Nothing recorded after the starting moment is read. What the model is shown keeps the form it was
 trained on: positions rounded to the recording's grid, and a ball that runs in straight lines
@@ -271,25 +275,27 @@ position, in metres:
 
 | Seconds ahead | 2 | 4 | 6 | 8 | 10 |
 |---|---:|---:|---:|---:|---:|
-| Simulated, most likely actions | 2.03 | 4.65 | 7.38 | 9.93 | 12.13 |
-| Simulated, actions drawn by their chances | 2.01 | 4.58 | 7.22 | 9.71 | 11.90 |
+| Simulated, most likely actions | 2.03 | 4.65 | 7.38 | 9.93 | 12.12 |
+| Simulated, actions drawn by their chances | 2.01 | 4.58 | 7.20 | 9.66 | 11.81 |
 | Players simulated, real ball and events known | 1.97 | 4.49 | 7.12 | 9.62 | 11.84 |
 | Fitted straight line | 2.71 | 6.31 | 10.27 | 14.39 | 18.48 |
 | Nobody moves | 3.99 | 7.22 | 9.92 | 12.18 | 14.03 |
 | Simulated is closer than nobody moving by | 49% | 36% | 26% | 18% | 14% |
-| Distance simulated players cover, share of real | 84% | 79% | 74% | 69% | 66% |
-| A model with three paths per player, most likely path | 2.36 | 5.55 | 8.93 | 12.10 | 14.77 |
-| Distance its players cover, share of real | 100% | 105% | 108% | 110% | 110% |
+| Distance simulated players cover, share of real | 84% | 79% | 73% | 69% | 66% |
+| A model with three paths per player, most likely path | 2.36 | 5.55 | 8.92 | 12.09 | 14.76 |
+| Distance its players cover, share of real | 100% | 105% | 108% | 109% | 110% |
 
 - **It is useful for about 4 seconds.** After 4 s a simulated player is 4.7 m from where
   they really went, 36% closer than if nobody had moved. After 10 s it is 12.1 m and only
   14% closer.
 - **Guessing the ball costs little.** Knowing the real ball and events improves the players'
-  positions by 0.06 m at 2 s and 0.29 m at 10 s. The limit is the position forecast itself.
+  positions by 0.06 m at 2 s and 0.28 m at 10 s. The limit is the position forecast itself.
 - **Simulated play slows down.** Each forecast is the most likely path, which is a cautious
   average, and that compounds: simulated players cover 84% of the real distance after 2 s
   and 66% after 10 s. A simulation also has fewer actions: 2.9 per 10 s against 3.8
   in the recording.
+- **The ball's speed limit rarely bites.** In these simulations it puts off 2 actions in
+  1,088 runs of 10 s: the model seldom asks for a ball that could not have arrived.
 - **The slowing can be traded for accuracy.** A model trained to give each player three possible
   paths (`--paths 3`), following the most likely one, covers 100% to 110% of the real distance,
   but is further from the real positions: 5.5 m after 4 s instead of 4.7 m. It names the next
@@ -314,40 +320,47 @@ The further the expected player is moved, the more the model's expectation shift
 player far from the ball changes next to nothing.
 
 **Across many moments, played forward.** 675 of those moments (every fifth), each simulated
-4 s as recorded and with that player 8 m further from the ball:
+4 s as recorded and with that player changed in three ways: starting 8 m further from the
+ball; standing still for the whole 4 s (a change that lasts, made with a script the simulated
+player must follow); and not being on the pitch at all.
 
-| In the simulation | As recorded | Player moved |
-|---|---:|---:|
-| The expected player makes the first action | 86% | 59% |
-| Another player makes it | | 30% |
-| Nobody acts within 4 s | | 11% |
+| Who makes the first action in the simulation | As recorded | Starts 8 m further away | Stands still | Not on the pitch |
+|---|---:|---:|---:|---:|
+| The expected player | 85% | 59% | 85% | |
+| Another player | 6% | 30% | 5% | 72% |
+| Nobody within 4 s | 8% | 11% | 9% | 28% |
 
-When the moved player still acts first, it is 0.5 s later on average.
+- Starting further away, the expected player loses the first action to someone else in 30% of
+  moments, and when they still make it, it is 0.5 s later on average.
+- Standing still changes almost nothing. That is partly a limit of the simulator: its ball goes
+  to whoever the model names, so a pass cannot roll past a player who has stopped.
+- Taken off the pitch, another player makes the first action in 72% of moments and nobody
+  does within 4 s in 28%.
 
-**One moment, played forward.** The third of the four example moments, with the expected next
-player moved 8 m away from the ball (`figures/actions/what_if.png`):
+**One moment, played forward.** The third of the four example moments
+(`figures/actions/what_if.png` for the moment itself, `figures/actions/what_if_replay.gif` for
+the 4 s after it, beside what really happened):
 
-- At the moment itself their chance of acting next falls from 56% to 14%, and a
-  teammate's rises from 18% to 40%.
-- Played forward 4 s (`figures/actions/what_if_replay.gif`, beside what really happened): as
-  recorded, the simulation has that player take the ball after 2.0 s. Moved, they still
-  take it, after 2.4 s.
-- Over 50 runs with drawn actions the ball ends with that player in 50 as recorded and in 39
-  when moved.
+- At the moment itself, with the expected player 8 m further from the ball, their chance of
+  acting next falls from 56% to 14%, and a teammate's rises from 18% to 40%.
+- As recorded, the simulation has that player take the ball after 2.0 s. Starting further
+  away, after 2.4 s. Standing still, after 1.8 s.
+- Not on the pitch, a teammate takes the ball after 1.6 s instead. Over 50 runs with drawn
+  actions the ball ends with that teammate in 39.
 
-The same change in all four example moments:
+The same changes in all four example moments (the first action in the simulation):
 
-| Example | That player's chance, recorded | moved | Their first action in the simulation, recorded | moved |
-|---|---:|---:|---|---|
-| 1 | 94% | 57% | takes the ball after 0.2 s | after 0.8 s |
-| 2 | 99% | 89% | passes after 0.2 s | takes the ball after 0.8 s |
-| 3 | 56% | 14% | takes the ball after 2.0 s | after 2.4 s |
-| 4 | 78% | 55% | passes after 1.8 s | takes the ball after 2.0 s |
+| Example | That player's chance, recorded | As recorded | Starts 8 m further away | Stands still | Not on the pitch |
+|---|---:|---|---|---|---|
+| 1 | 94% | takes the ball after 0.2 s | takes it after 0.8 s | takes it after 0.2 s | another player takes it after 0.2 s |
+| 2 | 99% | passes after 0.2 s | takes the ball after 0.8 s | passes after 0.2 s | another player takes it after 1.0 s |
+| 3 | 56% | takes the ball after 2.0 s | takes it after 2.4 s | takes it after 1.8 s | another player takes it after 1.6 s |
+| 4 | 78% | passes after 1.8 s | takes the ball after 2.0 s | takes the ball after 1.8 s | another player takes it after 1.2 s |
 
 **What this is and is not.** It shows a plausible continuation under the model, and how the
 model's expectations shift when a player is moved. Nothing can check it against what would really
-have happened. The simulated ball has no physics: it goes to whoever the model says takes it
-next, even if a real pass could not have reached them.
+have happened. The simulated ball has a speed limit but no other physics: it goes in a straight
+line to whoever the model says takes it next, and nothing can block it on the way.
 
 
 ## 5. Limits

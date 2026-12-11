@@ -183,7 +183,8 @@ def main() -> None:
     who = scores["who"]
     print(f"who acts first, of {who['windows']} windows with an action: top-1 {who['top1']:.1%}, "
           f"top-3 {who['top3']:.1%}  |  rules: nearest to held ball "
-          f"{who['nearest_to_held_ball']:.1%}, same player {who['same_player_as_latest_event']:.1%}, "
+          f"{who['nearest_to_held_ball']:.1%}, same player "
+          f"{who['same_player_as_latest_event']:.1%}, "
           f"with latest event {who['rule_with_latest_event']:.1%}")
     for name, part in scores["who_by_latest_event"].items():
         print(f"   {name}: top-1 {part['top1']:.1%} (rule {part['rule_with_latest_event']:.1%}), "
@@ -198,7 +199,8 @@ def main() -> None:
     if args.ball:
         ball = scores["ball"]
         print(f"ball, {ball['windows']} windows in play: most likely candidate "
-              f"{ball['likely']['ade']:.2f} m (final {ball['likely']['fde']:.2f}), closest candidate "
+              f"{ball['likely']['ade']:.2f} m (final {ball['likely']['fde']:.2f}), "
+              "closest candidate "
               f"{ball['best']['ade']:.2f} m, plain {ball['plain']['ade']:.2f} m "
               f"(final {ball['plain']['fde']:.2f}), stays {ball['stays']['ade']:.2f} m "
               f"(final {ball['stays']['fde']:.2f}); picks the closest {ball['picks_closest']:.1%}")

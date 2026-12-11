@@ -11,8 +11,9 @@ their real one, every 0.2 s. Three comparisons are scored on the same moments an
 - "fitted line": each player keeps the damped straight line fitted to their last second.
 - "stand still": nobody moves.
 
-It also reports how far simulated players travel compared with real ones, and how many actions a
-simulation has compared with the recording.
+It also reports how far simulated players travel compared with real ones, how many actions a
+simulation has compared with the recording, and how many actions were put off because the ball
+could not have reached the player in time.
 """
 
 import argparse
@@ -64,6 +65,7 @@ def main() -> None:
     errors = {name: [] for name in names}
     present, real_travelled, real_actions = [], [], []
     travelled, actions = {"simulated": [], "drawn": []}, {"simulated": [], "drawn": []}
+    put_off = []  # actions the ball could not have reached in time, in the simulated version
     started = time.time()
     for match in VAL_MATCHES:
         for half_name in ("1st", "2nd"):
@@ -101,6 +103,7 @@ def main() -> None:
                     travelled[name].append(np.linalg.norm(paths[name] - now[:, None], axis=-1))
                     actions[name].append(len(version["events"]))
                 real_travelled.append(np.linalg.norm(real - now[:, None], axis=-1))
+                put_off.append(run["put_off"])
                 later = (events["frame"] > window["frame"]) & (
                     events["frame"] <= window["frame"] + ahead[-1])
                 real_actions.append(int((later & (events["kind"] != OTHER)).sum()))
@@ -119,6 +122,7 @@ def main() -> None:
         "actions_per_10_s": {**{name: float(np.mean(counts) * 10 / args.seconds)
                                 for name, counts in actions.items()},
                              "real": float(np.mean(real_actions) * 10 / args.seconds)},
+        "put_off_per_10_s": float(np.mean(put_off) * 10 / args.seconds),
     }
     out = RESULTS / (args.out or "simulation.json")
     out.write_text(json.dumps(scores, indent=2))
@@ -128,7 +132,8 @@ def main() -> None:
         print(f"{name:14s}  " + "  ".join(f"{value:6.2f}" for value in row))
     for name, row in scores["travel_of_real"].items():
         print(f"travel, {name:9s}" + "  ".join(f"{value:6.2f}" for value in row))
-    print("actions per 10 s:", {k_: round(v, 2) for k_, v in scores["actions_per_10_s"].items()})
+    print("actions per 10 s:", {k_: round(v, 2) for k_, v in scores["actions_per_10_s"].items()},
+          "| put off because the ball could not be there:", round(scores["put_off_per_10_s"], 2))
 
 
 if __name__ == "__main__":

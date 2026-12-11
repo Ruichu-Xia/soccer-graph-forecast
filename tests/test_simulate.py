@@ -4,7 +4,16 @@ import numpy as np
 import torch
 
 from soccer_forecast.actions import NO_EVENT, PASS
-from soccer_forecast.simulate import GRID, follow, on_grid, simulate, walk
+from soccer_forecast.simulate import (
+    GRID,
+    follow,
+    on_grid,
+    run_to,
+    simulate,
+    stand_still,
+    walk,
+    without,
+)
 
 STEPS = 10
 
@@ -32,13 +41,18 @@ class EveryoneRunsRight:
 
 
 class PlayerOnePassesOnce(torch.nn.Module):
-    """Stands in for trained heads: player 1 passes in the third step, then nobody acts."""
+    """Stands in for trained heads: one player passes in the third step, then nobody acts."""
+
+    def __init__(self, player: int = 1) -> None:
+        """Choose the player who passes: player 1 unless told otherwise."""
+        super().__init__()
+        self.player = player
 
     def forward(self, h, batch) -> dict:
-        """Point at player 1 until somebody has touched the ball, then at nobody."""
+        """Point at the player until somebody has touched the ball, then at nobody."""
         touched = bool(batch.last_actor.any())
         who = torch.full((len(h),), -9.0)
-        who[1] = -9.0 if touched else 9.0
+        who[self.player] = -9.0 if touched else 9.0
         when = torch.full((len(h), STEPS), -9.0)
         when[:, 2] = 9.0
         what = torch.full((len(h), 5), -9.0)
@@ -92,6 +106,10 @@ def test_a_simulation_moves_the_players_and_gives_the_ball_to_whoever_acts():
     np.testing.assert_allclose(run["positions"][:, -1, 0], [10.0, 20.5, 31.0])  # 1 m a step
     np.testing.assert_allclose(run["positions"][:, 45 + 5, 0], [1.0, 11.5, 22.0])
     assert run["events"] == [(60, 1, PASS)]  # the third step after frame 45
+    # Each look is kept: who was expected to act, how surely, when, and what.
+    assert [look[:2] + look[3:] for look in run["looks"]] == [
+        (45, 1, 60, PASS), (60, None, None, None), (85, None, None, None)]
+    assert run["looks"][0][2] > 0.99 and run["put_off"] == 0
     # It looks at the start, again right after the pass, and again a second later.
     assert [round(float(look["now"][0, 0]), 2) for look in model.shown] == [0.0, 3.15, 8.4]
     assert [look["last"].tolist() for look in model.shown] == [
@@ -161,3 +179,48 @@ def test_following_reads_the_real_ball_at_every_look():
     half["ball"][65:] = np.nan  # no usable ball at the second look
     assert follow(EveryoneRunsRight(), PlayerOnePassesOnce(), half, events, 0, window, None,
                   seconds=2.0) is None
+
+
+def test_the_ball_cannot_get_to_a_player_faster_than_its_speed_limit():
+    """An action is put off until the ball could have reached the player."""
+    heads, just_touched = PlayerOnePassesOnce(player=2), no_touch(age=0.0)
+    # Player 2 is 22 m from the ball and is expected to pass after 0.6 s: at 23 m/s the ball
+    # needs more than a second to get there, so the first two tries are put off.
+    run = simulate(EveryoneRunsRight(), heads, standing_window(), just_touched, None, seconds=2.4)
+    assert run["events"] == [(90, 2, PASS)] and run["put_off"] == 2
+    free = simulate(EveryoneRunsRight(), heads, standing_window(), just_touched, None,
+                    seconds=2.4, ball_speed=None)
+    assert free["events"] == [(60, 2, PASS)] and free["put_off"] == 0
+
+
+def test_a_script_moves_a_player_whatever_the_model_says():
+    """A scripted player follows the script, is shown there to the model, then moves on."""
+    window, model = standing_window(), EveryoneRunsRight()
+    still = stand_still(window, 0, seconds=2.0)
+    assert still[0].shape == (50, 2)
+    run = simulate(model, PlayerOnePassesOnce(), window, no_touch(), None, seconds=2.0,
+                   script=still)
+    assert (run["positions"][0] == 0).all()  # player 0 never moves
+    np.testing.assert_allclose(run["positions"][1, -1], [20.5, 0.0])  # the others still do
+    assert [float(look["now"][0, 0]) for look in model.shown] == [0.0, 0.0, 0.0]
+
+    run_path = run_to(window, 1, target=(10.5, 6.0), speed=5.0, seconds=2.0)[1]
+    np.testing.assert_allclose(run_path[4], [10.5, 1.0])  # 5 m/s is 1 m every 5 frames
+    np.testing.assert_allclose(run_path[-1], [10.5, 6.0])  # there after 1.2 s, and stays
+
+    short = simulate(EveryoneRunsRight(), PlayerOnePassesOnce(), window, no_touch(), None,
+                     seconds=2.0, script={0: still[0][:10]})
+    assert (short["positions"][0, :56] == 0).all()  # held for 10 frames
+    # After the script the player moves on from where it left them, 1 m a step as forecast.
+    np.testing.assert_allclose(short["positions"][0, [56, 60, 95], 0], [0.2, 1.0, 8.0])
+
+
+def test_a_moment_can_be_played_without_one_of_its_players():
+    """Taking a player off the pitch leaves a smaller moment that simulates as usual."""
+    touch = {**no_touch(), "last_actor": np.array([False, True, False])}
+    window, known = without({**standing_window(), "tracks": np.arange(3)}, touch, 1)
+    assert window["history"].shape == (2, 46, 2) and window["tracks"].tolist() == [0, 2]
+    assert window["team"].tolist() == [0, 1] and known["last_actor"].tolist() == [False, False]
+    run = simulate(EveryoneRunsRight(), PlayerOnePassesOnce(), window, known, None, seconds=1.0)
+    assert run["positions"].shape == (2, 46 + 25, 2)
+    assert run["events"] == [(60, 1, PASS)]  # the heads' "player 1" is now the third player

@@ -561,7 +561,8 @@ def predict_ball(model, head: BallHead, graphs: list[Data], device: str) -> dict
     likely, best, plain and stays are (windows, steps) distances in metres from the real ball
     for the highest-scoring candidate, the closest candidate (picked with the real ball, so
     optimistic), the comparison, and "the ball stays where the model last saw it". seen says
-    which steps count, in_play whether play is on at "now", and picks_stays whether "stays" scores highest.
+    which steps count, in_play whether play is on at "now", and picks_stays whether "stays"
+    scores highest.
     """
     rows: dict[str, list] = {}
     for batch in DataLoader(graphs, batch_size=BATCH_SIZE):
@@ -586,7 +587,10 @@ def predict_ball(model, head: BallHead, graphs: list[Data], device: str) -> dict
 
 
 def likely_path(model, h: torch.Tensor, batch) -> torch.Tensor:
-    """Return each player's most likely forecast movement, (players, steps, 2), from their states."""
+    """Return each player's most likely forecast movement from their states.
+
+    (players, steps, 2), measured from where each player is now.
+    """
     paths, scores = model.read_paths(h, batch)
     path = paths[torch.arange(len(paths), device=paths.device), scores.argmax(dim=1)]
     return path[:, model.fine - 1::model.fine]

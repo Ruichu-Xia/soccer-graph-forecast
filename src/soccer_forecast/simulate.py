@@ -7,7 +7,11 @@ The model forecasts 2 s. To look further, simulate() repeats three things:
 2. Move. Every player follows their forecast path until that action, or for one second if no
    action comes sooner.
 3. Act. When the action comes, the ball is at that player, and they become "the latest event"
-   that the next look is told about.
+   that the next look is told about. The ball cannot jump: if it would have had to travel
+   faster than BALL_SPEED to be there, the action does not happen yet.
+
+A what-if is a change to the starting moment (see what_if.moved and without here) or a script:
+a path one player must follow while everyone else is simulated (see stand_still and run_to).
 
 Nothing recorded after the starting moment is read. What the model is shown is kept in the form
 it was trained on: positions rounded to SoccerTrack's grid, and a ball that runs in a straight
@@ -27,6 +31,9 @@ from soccer_forecast.graphs import to_graph
 
 GRID = np.array([1.05, 0.68])  # metres: SoccerTrack v2 records every position on this grid
 LOOK_EVERY = 5  # steps of 0.2 s: look again at least once a second
+# Metres a second. Between two events the recorded ball is faster than this after only 1% of the
+# passes, crosses and shots in the training matches.
+BALL_SPEED = 23.0
 
 
 def on_grid(positions: np.ndarray) -> np.ndarray:
@@ -90,8 +97,37 @@ def walk(positions: np.ndarray, moves: np.ndarray) -> np.ndarray:
     return np.concatenate([positions, path.reshape(len(positions), -1, 2)], axis=1)
 
 
+def stand_still(window: dict, player: int, seconds: float) -> dict[int, np.ndarray]:
+    """Return a script that keeps one player where they are for the given time."""
+    frames = round(seconds * FPS)
+    return {player: np.repeat(window["history"][player, -1:].astype(np.float64), frames, axis=0)}
+
+
+def run_to(window: dict, player: int, target, speed: float, seconds: float
+           ) -> dict[int, np.ndarray]:
+    """Return a script that runs one player straight to a spot at a speed, then keeps them there.
+
+    target is (x, y) in metres and speed is in metres a second.
+    """
+    start = window["history"][player, -1].astype(np.float64)
+    way = np.asarray(target, dtype=np.float64) - start
+    covered = np.minimum(speed * np.arange(1, round(seconds * FPS) + 1) / FPS,
+                         np.linalg.norm(way))
+    return {player: start + covered[:, None] * way / max(np.linalg.norm(way), 1e-9)}
+
+
+def without(window: dict, touch: dict, player: int) -> tuple[dict, dict]:
+    """Return the moment with one player taken off the pitch, and what is known of its event."""
+    keep = np.arange(len(window["team"])) != player
+    smaller = {name: value[keep] if name in ("history", "future", "team", "goalkeeper", "tracks")
+               else value for name, value in window.items()}
+    return smaller, {**touch, "last_actor": touch["last_actor"][keep]}
+
+
 def simulate(model, heads, window: dict, touch: dict, k: int | None, seconds: float,
-             device: str = "cpu", generator: torch.Generator | None = None) -> dict:
+             device: str = "cpu", generator: torch.Generator | None = None,
+             script: dict[int, np.ndarray] | None = None,
+             ball_speed: float | None = BALL_SPEED) -> dict:
     """Roll one window forward for the given number of seconds on the model's own output.
 
     window is a window of data.cut_window with a history of every recorded frame, and touch
@@ -100,12 +136,22 @@ def simulate(model, heads, window: dict, touch: dict, k: int | None, seconds: fl
     most likely, so repeated runs give different futures. If the model forecasts several paths
     per player, each player's path is drawn too.
 
+    script makes players follow given paths instead of their forecasts: for each such player,
+    their position at every frame after "now", (frames, 2). Everyone else is simulated and sees
+    them there. After a script ends the player follows their forecast again.
+
+    An action needs the ball: it is put off while the ball would have had to travel faster than
+    ball_speed (metres a second) from where it was last touched. None switches this off.
+
     Returns:
     - positions (players, history frames + 25 * seconds, 2): the history, then the simulation.
     - ball (samples, 2): the ball every 0.2 s from the start of the history, as the model was
       shown it at the end: straight lines between touches, then where it was last touched.
     - events: (frame, player, action) for every action, frames counted from the first history
       frame.
+    - looks: (frame, player or None, chance, expected frame, action) for every look: who the
+      model expected to act next, how sure it was, and when and what it expected.
+    - put_off: how many actions were put off because the ball could not have been there.
     """
     frames = window["history"].shape[1]
     if (frames - 1) % SAMPLE_EVERY or len(window["ball"]) != (frames - 1) // SAMPLE_EVERY + 1:
@@ -113,24 +159,40 @@ def simulate(model, heads, window: dict, touch: dict, k: int | None, seconds: fl
     positions = window["history"].astype(np.float64)
     ball = [spot.astype(np.float64) for spot in window["ball"]]
     spot, spot_frame = ball[-1], (frames - 1) - touch["age"] * FPS  # where the ball was touched
-    touch, events = dict(touch), []
+    touch, events, looks, put_off = dict(touch), [], [], 0
     players = len(window["team"])
     steps_left = round(seconds * FPS / SAMPLE_EVERY)
     while steps_left > 0:
         seen = look(model, heads, positions[:, -frames:], np.stack(ball[-len(window["ball"]):]),
                     window["team"], window["goalkeeper"], touch, k, device, generator)
-        advance, action = min(LOOK_EVERY, steps_left), None
+        advance, action, now = min(LOOK_EVERY, steps_left), None, positions.shape[1] - 1
         actor = pick(seen["who"], generator)
         if actor < players:
             step = pick(seen["when"][actor], generator)
+            expected = pick(seen["what"][actor], generator)
+            looks.append((now, actor, float(seen["who"][actor]),
+                          now + (step + 1) * SAMPLE_EVERY, expected))
             if step + 1 <= advance:
-                advance, action = step + 1, pick(seen["what"][actor], generator)
+                advance, action = step + 1, expected
+        else:
+            looks.append((now, None, float(seen["who"][actor]), None, None))
         positions = walk(positions, seen["moves"][:, :advance])
+        for player, path in (script or {}).items():
+            told = path[now + 1 - frames:positions.shape[1] - frames]  # this stretch of the script
+            if len(told):
+                end = now + len(told)  # the script's last frame in this stretch
+                onward = told[-1] - positions[player, end]
+                positions[player, now + 1:end + 1] = told
+                positions[player, end + 1:] += onward  # then on from where the script left them
         ball.extend([spot] * advance)  # as far as anyone knows, the ball is where it was
         frame = positions.shape[1] - 1
         if action is not None:
-            # The ball is now at this player. Looking back, it ran here in a straight line.
             new_spot = on_grid(positions[actor, -1]).astype(np.float64)
+            reach = (ball_speed or np.inf) * (frame - spot_frame) / FPS  # how far the ball can be
+            if np.linalg.norm(new_spot - spot) > reach:
+                action, put_off = None, put_off + 1  # it cannot be at this player yet
+        if action is not None:
+            # The ball is now at this player. Looking back, it ran here in a straight line.
             for sample in range(len(ball)):
                 at = sample * SAMPLE_EVERY
                 if spot_frame < at <= frame:
@@ -142,7 +204,8 @@ def simulate(model, heads, window: dict, touch: dict, k: int | None, seconds: fl
         else:
             touch["age"] = min((frame - spot_frame) / FPS, MAX_AGE)
         steps_left -= advance
-    return {"positions": positions, "ball": np.stack(ball), "events": events}
+    return {"positions": positions, "ball": np.stack(ball), "events": events, "looks": looks,
+            "put_off": put_off}
 
 
 def follow(model, heads, half: dict, events: dict, start: int, window: dict, k: int | None,

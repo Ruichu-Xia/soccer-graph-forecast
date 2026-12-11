@@ -244,7 +244,8 @@ def test_scores_compare_the_heads_with_the_rules_on_the_same_windows():
             what[:, PASS] = 1
             when = torch.zeros(len(h), 10)
             when[:, 0] = 1
-            return {"who": batch.last_actor.float(), "nobody": torch.full((int(batch.num_graphs),), -1.0),
+            return {"who": batch.last_actor.float(),
+                    "nobody": torch.full((int(batch.num_graphs),), -1.0),
                     "what": what, "when": when}
 
     graphs = [labelled_graph(4, actor=0, what=PASS, when=0, last=0, last_kind=TAKE),
@@ -268,7 +269,7 @@ def test_scores_compare_the_heads_with_the_rules_on_the_same_windows():
 
 
 def test_the_ball_target_starts_where_the_model_last_saw_the_ball():
-    """The target is the released ball's movement from the held ball; stopped play does not count."""
+    """The target is the released ball's movement from the held ball, while play is on."""
     data = half()
     window = cut_window(data, start=20, hold_ball=True)  # "now" is frame 65, ball held at 40
     assert window["ball_future"][:, 0].tolist() == [70, 75, 80, 85, 90, 95, 100, 105, 110, 115]
@@ -278,7 +279,7 @@ def test_the_ball_target_starts_where_the_model_last_saw_the_ball():
 
     # The ball goes out at frame 82 and a throw-in restarts play at frame 101.
     out = label_window(window, events([10, 40, 82, 101], [PASS, TAKE, OTHER, PASS], [0, 1, 1, 2]))
-    assert out["ball_seen"].tolist() == [True, True, True, False, False, False, False, True, True, True]
+    assert out["ball_seen"].tolist() == [True] * 3 + [False] * 4 + [True] * 3
     assert out["in_play"]
     stopped = label_window(window, events([10, 40, 60], [PASS, TAKE, OTHER], [0, 1, 1]))
     assert not stopped["in_play"] and not stopped["ball_seen"].any()
@@ -337,7 +338,8 @@ def test_ball_scores_cover_only_windows_in_play():
     scores = score_ball(rows)
     assert scores["windows"] == 2 and scores["share_of_windows_in_play"] == 2 / 3
     # "Stays" is off by 2 m more each step: 15 steps count, the last step only in window 0.
-    assert scores["stays"]["ade"] == pytest.approx((sum(range(2, 22, 2)) + sum(range(2, 12, 2))) / 15)
+    total = sum(range(2, 22, 2)) + sum(range(2, 12, 2))
+    assert scores["stays"]["ade"] == pytest.approx(total / 15)
     assert scores["stays"]["fde"] == 20.0
     assert scores["best"]["ade"] <= scores["likely"]["ade"]
 

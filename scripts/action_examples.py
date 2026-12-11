@@ -63,6 +63,8 @@ def describe(graph, model, heads, ball_head, rate: int) -> dict:
         "when": (int(batch.when) + 1) * SECONDS,
         "what_picked": ACTIONS[int(out["what"][picked].argmax())],
         "when_picked": (int(out["when"][picked].argmax()) + 1) * SECONDS,
+        "what_each": [ACTIONS[int(kind)] for kind in out["what"].argmax(dim=1)],
+        "when_each": [(int(step) + 1) * SECONDS for step in out["when"].argmax(dim=1)],
         "seconds_since_latest_event": float(batch.age),
         "real_ball": [(batch.ball[0, -1] + step).tolist() if seen else None
                       for step, seen in zip(batch.ball_y[0], batch.ball_seen[0])],

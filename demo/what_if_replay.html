@@ -1,0 +1,499 @@
+<title>What-If Replay</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one column. The pitch is the page; the two choices sit above it, time below it. */
+:root {
+  --bg: #f1f4f0; --panel: #ffffff; --fg: #16211a; --muted: #56645b; --line: #d3dcd4;
+  --accent: #0d6b49; --on-accent: #ffffff;
+  --pitch: #4a9a5f; --pitch-alt: #45935a; --surround: #3b7f4e; --pitch-line: #eef7f0;
+  --team-a: #257de0; --team-b: #f47230; --expect: #ffd23f; --ball: #ffffff; --ink: #101813;
+  --font-text: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "Space Grotesk", "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111714; --panel: #1a221d; --fg: #e8efe9; --muted: #9aa89e; --line: #2e3a32;
+    --accent: #55c596; --on-accent: #0c1610;
+    --pitch: #2f6e42; --pitch-alt: #2b673d; --surround: #224f31; --pitch-line: #cfe3d4;
+    --team-a: #4a9af0; --team-b: #f08445; --expect: #ffd23f; --ball: #ffffff; --ink: #f2f6f3;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111714; --panel: #1a221d; --fg: #e8efe9; --muted: #9aa89e; --line: #2e3a32;
+  --accent: #55c596; --on-accent: #0c1610;
+  --pitch: #2f6e42; --pitch-alt: #2b673d; --surround: #224f31; --pitch-line: #cfe3d4;
+  --team-a: #4a9af0; --team-b: #f08445; --expect: #ffd23f; --ball: #ffffff; --ink: #f2f6f3;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-text); font-size: 15px; line-height: 1.5; }
+.page {
+  max-width: 1120px; margin: 0 auto; padding-block: 1.5rem 2.5rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 1rem;
+}
+h1 { font-family: var(--font-head); font-weight: 600; font-size: 1.7rem; line-height: 1.15; margin: 0; text-wrap: balance; }
+.lede { margin: 0.4rem 0 0; max-width: 68ch; color: var(--muted); }
+.choices { display: flex; flex-wrap: wrap; gap: 0.9rem 1.6rem; }
+.choice { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.seg { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.seg button, .play {
+  font: inherit; font-weight: 500; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 0.36rem 0.85rem; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.seg button:hover, .play:hover { border-color: var(--accent); }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stage { position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: var(--surround); }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.tag {
+  position: absolute; transform: translate(-50%, -100%); white-space: nowrap; pointer-events: none;
+  font-size: 0.8rem; font-weight: 600; padding: 0.1rem 0.45rem; border-radius: 6px;
+  background: var(--panel); color: var(--fg); border: 1px solid var(--line);
+}
+.tag.expect { background: var(--expect); color: #1c1a05; border-color: transparent; font-variant-numeric: tabular-nums; }
+.tag.real { transform: translate(-50%, 45%); font-weight: 500; font-style: italic; color: var(--muted); }
+.where { position: absolute; left: 0.7rem; top: 0.6rem; font-size: 0.78rem; padding: 0.15rem 0.5rem; border-radius: 6px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
+.status { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; color: var(--pitch-line); font-weight: 500; }
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+.play { min-width: 5.2rem; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#scrub { flex: 1 1 14rem; min-width: 0; accent-color: var(--accent); }
+#clock { min-width: 11.5rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+.check { display: flex; align-items: center; gap: 0.4rem; color: var(--fg); }
+.check input { accent-color: var(--accent); }
+.timeline { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr); gap: 0.15rem 0.6rem; align-items: center; }
+.timeline .name { font-size: 0.8rem; color: var(--muted); }
+.track { position: relative; height: 2.5rem; cursor: pointer; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 1.75rem; border-top: 1px solid var(--line); }
+.track .dot { position: absolute; top: 1.75rem; width: 0.7rem; height: 0.7rem; margin: -0.35rem 0 0 -0.35rem; border-radius: 50%; border: 2px solid var(--bg); }
+.track .word { position: absolute; top: 0.1rem; transform: translateX(-50%); font-size: 0.76rem; font-weight: 500; white-space: nowrap; }
+.track .now { position: absolute; top: 0.9rem; bottom: 0; width: 2px; margin-left: -1px; background: var(--fg); }
+.track .zero { position: absolute; top: 1.2rem; height: 1.1rem; border-left: 1px dashed var(--muted); }
+.scale { position: relative; height: 1.1rem; font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.summary { margin: 0; max-width: 78ch; font-size: 1rem; }
+.key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.85rem; }
+.key li { display: flex; align-items: center; gap: 0.4rem; }
+.swatch { width: 0.85rem; height: 0.85rem; border-radius: 50%; flex: none; }
+.swatch.ring { background: none; border: 2px solid var(--fg); }
+.swatch.faint { opacity: 0.4; }
+.notes { margin: 0; max-width: 78ch; color: var(--muted); font-size: 0.85rem; }
+@media (max-width: 640px) {
+  .stage { aspect-ratio: 4 / 3; }
+  h1 { font-size: 1.4rem; }
+  .timeline { grid-template-columns: 4.6rem minmax(0, 1fr); }
+  #clock { min-width: 0; flex: 1 1 100%; }
+}
+</style>
+
+<div class="page">
+  <header>
+    <h1>What-If Replay</h1>
+    <p class="lede">Real moments from two university matches, each just after a pass. Change one thing about the player the model expects to act next, and watch the next 4 seconds as the model plays them forward.</p>
+  </header>
+
+  <section class="choices" aria-label="Choose a moment and a change">
+    <div class="choice"><span class="label">Moment</span><div class="seg" id="moments"></div></div>
+    <div class="choice"><span class="label">What if the ringed player</span><div class="seg" id="versions"></div></div>
+  </section>
+
+  <div class="stage" id="stage">
+    <canvas id="view" aria-label="The pitch, with simulated players and the real ones as faint discs"></canvas>
+    <div id="tags"></div>
+    <div class="where" id="where" hidden></div>
+    <div class="status" id="status">Loading the clips…</div>
+  </div>
+
+  <section class="transport" aria-label="Playback">
+    <button class="play" id="play" type="button">Pause</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Time in the clip">
+    <output id="clock" for="scrub"></output>
+    <div class="seg" id="speed" aria-label="Speed"></div>
+    <div class="seg" id="camera" aria-label="Camera"></div>
+    <label class="check"><input type="checkbox" id="ghosts" checked> Show what really happened</label>
+  </section>
+
+  <section class="timeline" aria-label="Actions over time">
+    <span class="name">Really</span><div class="track" id="track-real"></div>
+    <span class="name">Simulated</span><div class="track" id="track-sim"></div>
+    <span></span><div class="scale" id="scale"></div>
+  </section>
+
+  <p class="summary" id="summary"></p>
+
+  <ul class="key" aria-label="Key">
+    <li><span class="swatch" style="background: var(--team-a)"></span>team defending the left end</li>
+    <li><span class="swatch" style="background: var(--team-b)"></span>team defending the right end</li>
+    <li><span class="swatch faint" style="background: var(--team-a)"></span>faint discs: where players really went</li>
+    <li><span class="swatch ring"></span>the player who is changed</li>
+    <li><span class="swatch" style="background: var(--expect)"></span>who the model expects to act next, and how sure it is</li>
+  </ul>
+
+  <p class="notes">Until "the moment" everything is the recording. After it, the solid players and the ball are simulated: the model forecasts every player's path and who acts on the ball next, and is run again on its own output. This shows what the model finds plausible, not what would really have happened. Simulated players stay within about 4.7 m of the real ones after 4 s, on average. The ball has a speed limit of 23 m/s but no other physics. Data: SoccerTrack v2, validation matches. Drag the pitch to turn it; scroll over it to zoom.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  const STEP = 0.2;  // seconds between stored positions
+  const VERSIONS = [["recorded", "is left alone"], ["moved", "starts 8 m further away"], ["still", "stands still"],
+                    ["gone", "is not on the pitch"], ["pressed", "is closed down"]];
+  const DOES = {pass: "passes", cross: "crosses", shot: "shoots", take: "takes the ball", win: "wins the ball"};
+  const SHORT = {pass: "pass", cross: "cross", shot: "shot", take: "takes", win: "wins"};
+  const $ = (id) => document.getElementById(id);
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const state = {clips: null, clip: 0, version: "recorded", t: 0, playing: true, speed: 1, hold: 0,
+                 az: 0, el: 0.66, dist: 62, follow: true};
+
+  // ---- the scene -------------------------------------------------------------------------
+  if (!window.THREE) { $("status").textContent = "The 3D library did not load, so the pitch cannot be drawn."; return; }
+  const canvas = $("view");
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({canvas: canvas, antialias: true}); }
+  catch (error) { $("status").textContent = "This browser cannot draw 3D here, so the pitch cannot be shown."; return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 16 / 9, 1, 800);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.5);
+  sun.position.set(30, 90, 50);
+  scene.add(sun);
+
+  const flatMesh = (geometry, material, y) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = y;
+    return mesh;
+  };
+  const paint = {  // materials that follow the page's colours
+    surround: new THREE.MeshBasicMaterial(), pitch: new THREE.MeshBasicMaterial(), alt: new THREE.MeshBasicMaterial(),
+    line: new THREE.LineBasicMaterial({transparent: true, opacity: 0.9}),
+    team: [new THREE.MeshLambertMaterial(), new THREE.MeshLambertMaterial()],
+    ghost: [new THREE.MeshBasicMaterial({transparent: true, opacity: 0.38, depthWrite: false}),
+            new THREE.MeshBasicMaterial({transparent: true, opacity: 0.38, depthWrite: false})],
+    expect: new THREE.MeshBasicMaterial({transparent: true, opacity: 0.5, depthWrite: false}),
+    ink: new THREE.MeshBasicMaterial(), ball: new THREE.MeshLambertMaterial(),
+    ghostBall: new THREE.MeshBasicMaterial({transparent: true, opacity: 0.45, depthWrite: false}),
+    shadow: new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false}),
+  };
+  function applyColours() {
+    paint.surround.color.set(css("--surround")); paint.pitch.color.set(css("--pitch")); paint.alt.color.set(css("--pitch-alt"));
+    paint.line.color.set(css("--pitch-line")); paint.expect.color.set(css("--expect"));
+    paint.ink.color.set(css("--ink")); paint.ball.color.set(css("--ball")); paint.ghostBall.color.set(css("--ink"));
+    [css("--team-a"), css("--team-b")].forEach((colour, side) => { paint.team[side].color.set(colour); paint.ghost[side].color.set(colour); });
+    renderer.setClearColor(new THREE.Color(css("--surround")));
+  }
+
+  // The pitch: 105 m by 68 m, x along its length and y across it. In the scene y becomes -z.
+  scene.add(flatMesh(new THREE.PlaneGeometry(125, 86), paint.surround, -0.02));
+  for (let band = 0; band < 10; band++) {
+    const stripe = flatMesh(new THREE.PlaneGeometry(10.5, 68), band % 2 ? paint.alt : paint.pitch, 0);
+    stripe.position.x = -47.25 + 10.5 * band;
+    scene.add(stripe);
+  }
+  const strokes = [];
+  const stroke = (x1, y1, x2, y2) => strokes.push(x1, 0.03, -y1, x2, 0.03, -y2);
+  const box = (x1, y1, x2, y2) => { stroke(x1, y1, x2, y1); stroke(x2, y1, x2, y2); stroke(x2, y2, x1, y2); stroke(x1, y2, x1, y1); };
+  box(-52.5, -34, 52.5, 34); stroke(0, -34, 0, 34);
+  for (let i = 0; i < 64; i++) {
+    const a = i / 64 * 2 * Math.PI, b = (i + 1) / 64 * 2 * Math.PI;
+    stroke(9.15 * Math.cos(a), 9.15 * Math.sin(a), 9.15 * Math.cos(b), 9.15 * Math.sin(b));
+  }
+  [-1, 1].forEach((end) => {
+    box(end * 52.5, -20.16, end * 36, 20.16); box(end * 52.5, -9.16, end * 47, 9.16);
+    stroke(end * 41.3, 0, end * 41.7, 0);
+    // The goal: 7.32 m wide and 2.44 m high, drawn as a frame standing on the goal line.
+    const x = end * 52.5;
+    strokes.push(x, 0, 3.66, x, 2.44, 3.66, x, 2.44, 3.66, x, 2.44, -3.66, x, 2.44, -3.66, x, 0, -3.66);
+  });
+  const lineGeometry = new THREE.BufferGeometry();
+  lineGeometry.setAttribute("position", new THREE.Float32BufferAttribute(strokes, 3));
+  scene.add(new THREE.LineSegments(lineGeometry, paint.line));
+
+  // Players are drawn larger than life so they can be seen from the stands.
+  const bodyShape = new THREE.CylinderGeometry(0.62, 0.72, 1.9, 18), headShape = new THREE.SphereGeometry(0.5, 18, 12);
+  const discShape = new THREE.CircleGeometry(0.95, 24), ringShape = new THREE.RingGeometry(1.25, 1.65, 36);
+  const players = [], ghosts = [];
+  for (let i = 0; i < 30; i++) {
+    const figure = new THREE.Group();
+    const body = new THREE.Mesh(bodyShape, paint.team[0]), head = new THREE.Mesh(headShape, paint.team[0]);
+    body.position.y = 0.95; head.position.y = 2.3;
+    figure.add(body, head); figure.visible = false;
+    scene.add(figure); players.push(figure);
+    const ghost = flatMesh(discShape, paint.ghost[0], 0.05);
+    ghost.visible = false; scene.add(ghost); ghosts.push(ghost);
+  }
+  const ring = flatMesh(ringShape, paint.ink, 0.06), pressRing = flatMesh(new THREE.RingGeometry(1.1, 1.3, 36), paint.ink, 0.06);
+  const halo = flatMesh(new THREE.CircleGeometry(1, 40), paint.expect, 0.04);
+  const cross = new THREE.Group();
+  [Math.PI / 4, -Math.PI / 4].forEach((turn) => {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 0.5), paint.ink);
+    bar.rotation.y = turn; bar.position.y = 0.08; cross.add(bar);
+  });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 12), paint.ball);
+  const ballShadow = flatMesh(new THREE.CircleGeometry(0.7, 20), paint.shadow, 0.07);
+  const ghostBall = flatMesh(new THREE.RingGeometry(0.35, 0.6, 20), paint.ghostBall, 0.05);
+  scene.add(ring, pressRing, halo, cross, ball, ballShadow, ghostBall);
+
+  const tags = {};
+  ["expect", "action", "real"].forEach((name) => {
+    const tag = document.createElement("div");
+    tag.className = "tag" + (name === "action" ? "" : " " + name);
+    tag.hidden = true; $("tags").appendChild(tag); tags[name] = tag;
+  });
+
+  // ---- reading a clip --------------------------------------------------------------------
+  const clip = () => state.clips[state.clip];
+  const shown = () => clip().versions[state.version];
+  const length = () => (clip().real.b.length / 2 - 1) * STEP;  // seconds in the clip
+  const momentAt = () => clip().moment * STEP;                  // when the simulation starts
+  function at(path, time) {  // a position on a stored path, or null where there is none
+    if (!path) return null;
+    const last = path.length / 2 - 1, where = Math.min(Math.max(time / STEP, 0), last);
+    const before = Math.min(Math.floor(where), last - 1), share = where - before;
+    const x1 = path[2 * before], y1 = path[2 * before + 1], x2 = path[2 * before + 2], y2 = path[2 * before + 3];
+    if (x1 === null || x2 === null) return x1 === null || share > 0.001 ? null : [x1, y1];
+    return [x1 + share * (x2 - x1), y1 + share * (y2 - y1)];
+  }
+  const place = (object, spot, y) => { object.position.set(spot[0], y === undefined ? object.position.y : y, -spot[1]); };
+  function firstAction(events, moment) {  // the first action after the moment, or null
+    return events.find((event) => event[0] > moment) || null;
+  }
+  function who(player) {
+    const data = clip();
+    if (player === data.mover) return "the ringed player";
+    if (state.version === "pressed" && player === data.presser) return "the opponent closing them down";
+    return data.team[player] === data.team[data.mover] ? "a teammate" : "an opponent";
+  }
+  const after = (tick) => ((tick - clip().moment) * STEP).toFixed(1) + " s";
+
+  // ---- drawing one instant ---------------------------------------------------------------
+  const projected = new THREE.Vector3();
+  function tagAt(tag, spot, height, text) {
+    projected.set(spot[0], height, -spot[1]).project(camera);
+    if (projected.z > 1) { tag.hidden = true; return; }
+    tag.hidden = false; tag.textContent = text;
+    tag.style.left = ((projected.x * 0.5 + 0.5) * canvas.clientWidth) + "px";
+    tag.style.top = ((-projected.y * 0.5 + 0.5) * canvas.clientHeight) + "px";
+  }
+  function draw() {
+    const data = clip(), version = shown(), time = state.t, showReal = $("ghosts").checked;
+    const spots = [];
+    players.forEach((figure, i) => {
+      const spot = i < data.team.length ? at(version.p[i], time) : null;
+      spots.push(spot); figure.visible = !!spot;
+      if (spot) { place(figure, spot, 0); figure.children.forEach((part) => { part.material = paint.team[data.team[i]]; }); }
+      const real = i < data.team.length && showReal ? at(data.real.p[i], time) : null;
+      ghosts[i].visible = !!real;
+      if (real) { place(ghosts[i], real); ghosts[i].material = paint.ghost[data.team[i]]; }
+    });
+    const mover = spots[data.mover];
+    ring.visible = !!mover; if (mover) place(ring, mover);
+    cross.visible = state.version === "gone";
+    if (cross.visible) { const stood = at(data.real.p[data.mover], momentAt()); cross.position.set(stood[0], 0, -stood[1]); }
+    const presser = state.version === "pressed" ? spots[data.presser] : null;
+    pressRing.visible = !!presser; if (presser) place(pressRing, presser);
+
+    const ballSpot = at(version.b, time);
+    ball.visible = ballShadow.visible = !!ballSpot;
+    if (ballSpot) { place(ball, ballSpot, 0.55); place(ballShadow, ballSpot); }
+    const realBall = showReal ? at(data.real.b, time) : null;
+    ghostBall.visible = !!realBall; if (realBall) place(ghostBall, realBall);
+
+    // Who the model expects to act next: the latest look at or before this instant.
+    const tick = time / STEP + 1e-6;
+    let look = null;
+    version.l.forEach((entry) => { if (entry[0] <= tick) look = entry; });
+    const expected = look && look[1] !== null && time >= momentAt() - 1e-6 ? spots[look[1]] : null;
+    halo.visible = !!expected; tags.expect.hidden = !expected;
+    if (expected) {
+      const size = 1.5 + 2.2 * Math.sqrt(look[2]);
+      place(halo, expected); halo.scale.set(size, size, 1);
+      tagAt(tags.expect, expected, 4.4, Math.round(100 * look[2]) + "%");
+    }
+    const acted = version.e.filter((event) => event[0] <= tick && tick < event[0] + 7).pop();
+    tags.action.hidden = true;
+    if (acted && spots[acted[1]]) tagAt(tags.action, spots[acted[1]], expected && look[1] === acted[1] ? 7.4 : 4.4, DOES[acted[2]]);
+    const really = showReal ? data.real.e.filter((event) => event[0] <= tick && tick < event[0] + 7).pop() : null;
+    const reallyAt = really ? at(data.real.p[really[1]], time) : null;
+    tags.real.hidden = true;
+    if (reallyAt) tagAt(tags.real, reallyAt, 0.2, "really " + DOES[really[2]]);
+
+    const focus = state.follow ? centre : [0, 0];
+    const flat = state.dist * Math.cos(state.el);
+    camera.position.set(focus[0] + flat * Math.sin(state.az), state.dist * Math.sin(state.el), -focus[1] + flat * Math.cos(state.az));
+    camera.lookAt(focus[0], 0, -focus[1]);
+    renderer.render(scene, camera);
+
+    $("scrub").value = Math.round(1000 * time / length());
+    const fromMoment = time - momentAt();
+    $("clock").textContent = Math.abs(fromMoment) < 0.05 ? "the moment" :
+      Math.abs(fromMoment).toFixed(1) + (fromMoment < 0 ? " s before the moment" : " s after the moment");
+    document.querySelectorAll(".track .now").forEach((cursor) => { cursor.style.left = (100 * time / length()) + "%"; });
+  }
+
+  // ---- the parts of the page that change with the choice -----------------------------------
+  let centre = [0, 0];
+  function fillTrack(element, events) {
+    const data = clip();
+    element.textContent = "";
+    const zero = document.createElement("span");
+    zero.className = "zero"; zero.style.left = (100 * momentAt() / length()) + "%"; element.appendChild(zero);
+    events.forEach((event) => {
+      const left = (100 * event[0] * STEP / length()) + "%";
+      const dot = document.createElement("span");
+      dot.className = "dot"; dot.style.left = left; dot.style.background = "var(--team-" + (data.team[event[1]] ? "b" : "a") + ")";
+      const word = document.createElement("span");
+      word.className = "word"; word.style.left = left; word.textContent = SHORT[event[2]];
+      element.append(dot, word);
+    });
+    const cursor = document.createElement("span");
+    cursor.className = "now"; element.appendChild(cursor);
+  }
+  function describe() {
+    const data = clip(), base = firstAction(data.versions.recorded.e, data.moment);
+    const here = firstAction(shown().e, data.moment), real = firstAction(data.real.e, data.moment);
+    const tell = (event) => event ? who(event[1]) + " " + DOES[event[2]] + " after " + after(event[0]) : "nobody acts within 4 s";
+    const sure = Math.round(100 * data.chance) + "%";
+    let text;
+    if (state.version === "recorded") {
+      text = "Left alone, the model gives the ringed player a " + sure + " chance of acting next. In the simulation " + tell(here) + ". ";
+      text += real ? "In the recording " + tell(real) + "." : "In the recording nobody acted within 4 s.";
+    } else {
+      const label = VERSIONS.find((entry) => entry[0] === state.version)[1];
+      text = "If the ringed player " + label + ": in the simulation " + tell(here) + ". Left alone, " + tell(base) + ".";
+    }
+    $("summary").textContent = text.charAt(0).toUpperCase() + text.slice(1);
+    $("where").hidden = false;
+    $("where").textContent = "Match " + data.match + ", " + (data.half === "1st" ? "first" : "second") + " half, " + data.clock;
+  }
+  function choose() {
+    const data = clip();
+    // Look at the middle of the ball and the changed player, where they stand in this version.
+    const mover = at(shown().p[data.mover], momentAt()) || at(data.real.p[data.mover], momentAt());
+    const ballNow = at(data.real.b, momentAt());
+    centre = [(mover[0] + ballNow[0]) / 2, (mover[1] + ballNow[1]) / 2];
+    fillTrack($("track-real"), data.real.e); fillTrack($("track-sim"), shown().e);
+    const scale = $("scale"); scale.textContent = "";
+    for (let second = -1; second <= 4; second++) {
+      const mark = document.createElement("span");
+      mark.style.left = (100 * (momentAt() + second) / length()) + "%";
+      mark.textContent = second === 0 ? "the moment" : (second > 0 ? "+" : "") + second + " s";
+      if (second === 4) mark.style.transform = "translateX(-100%)";  // keep the last one inside
+      scale.appendChild(mark);
+    }
+    document.querySelectorAll("#moments button").forEach((button, i) => button.setAttribute("aria-pressed", String(i === state.clip)));
+    document.querySelectorAll("#versions button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.version === state.version)));
+    describe(); draw();
+  }
+  function segment(element, entries, isOn, onPick) {
+    entries.forEach((entry) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.textContent = entry[1]; button.dataset.key = entry[0];
+      button.setAttribute("aria-pressed", String(isOn(entry[0])));
+      button.addEventListener("click", () => {
+        onPick(entry[0]);
+        element.querySelectorAll("button").forEach((other) => other.setAttribute("aria-pressed", String(isOn(other.dataset.key))));
+        draw();
+      });
+      element.appendChild(button);
+    });
+  }
+
+  // ---- controls ----------------------------------------------------------------------------
+  function resize() {
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!width || !height) return;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height; camera.updateProjectionMatrix();
+    if (state.clips) draw();
+  }
+  function setPlaying(on) { state.playing = on; state.hold = 0; $("play").textContent = on ? "Pause" : "Play"; }
+  $("play").addEventListener("click", () => {
+    if (!state.playing && state.t >= length() - 0.01) state.t = 0;
+    setPlaying(!state.playing);
+  });
+  $("scrub").addEventListener("input", () => { setPlaying(false); state.t = $("scrub").value / 1000 * length(); draw(); });
+  $("ghosts").addEventListener("change", () => draw());
+  ["track-real", "track-sim"].forEach((id) => $(id).addEventListener("click", (event) => {
+    const bounds = $(id).getBoundingClientRect();
+    setPlaying(false); state.t = Math.min(Math.max((event.clientX - bounds.left) / bounds.width, 0), 1) * length(); draw();
+  }));
+  segment($("speed"), [["0.5", "Half speed"], ["1", "Full speed"]], (key) => Number(key) === state.speed, (key) => { state.speed = Number(key); });
+  segment($("camera"), [["tilt", "Tilted"], ["top", "From above"], ["wide", "Whole pitch"]],
+    (key) => key === "wide" ? !state.follow : (state.follow && (key === "top") === (state.el > 1.4)),
+    (key) => {
+      if (key === "wide") { state.follow = false; state.dist = 150; state.el = 0.75; state.az = 0; }
+      else { state.follow = true; state.dist = key === "top" ? 88 : 62; state.el = key === "top" ? 1.56 : 0.66; state.az = 0; }
+    });
+  let drag = null;
+  canvas.addEventListener("pointerdown", (event) => { drag = {x: event.clientX, y: event.clientY, mouse: event.pointerType === "mouse"}; canvas.setPointerCapture(event.pointerId); });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    state.az -= (event.clientX - drag.x) * 0.006;
+    if (drag.mouse) state.el = Math.min(Math.max(state.el + (event.clientY - drag.y) * 0.005, 0.18), 1.56);
+    drag.x = event.clientX; drag.y = event.clientY;
+    if (!state.playing) draw();
+  });
+  ["pointerup", "pointercancel"].forEach((name) => canvas.addEventListener(name, () => { drag = null; }));
+  canvas.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    state.dist = Math.min(Math.max(state.dist * Math.exp(event.deltaY * 0.001), 25), 220);
+    if (!state.playing) draw();
+  }, {passive: false});
+
+  // ---- time ----------------------------------------------------------------------------------
+  let previous = null;
+  function frame(now) {
+    const passed = previous === null ? 0 : Math.min((now - previous) / 1000, 0.1);
+    previous = now;
+    if (state.clips && state.playing) {
+      if (state.t >= length()) {          // rest on the ending, then start again
+        state.hold += passed;
+        if (state.hold > 1.6) { state.t = 0; state.hold = 0; }
+      } else {
+        state.t = Math.min(state.t + passed * state.speed, length());
+      }
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---- start ---------------------------------------------------------------------------------
+  applyColours();
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyColours(); if (state.clips) draw(); });
+  new MutationObserver(() => { applyColours(); if (state.clips) draw(); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+  new ResizeObserver(resize).observe($("stage"));
+  fetch("clips.json").then((response) => {
+    if (!response.ok) throw new Error(String(response.status));
+    return response.json();
+  }).then((clips) => {
+    state.clips = clips;
+    $("status").hidden = true;
+    clips.forEach((data, i) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.textContent = String(i + 1);
+      button.title = "Match " + data.match + ", " + data.half + " half, " + data.clock;
+      button.addEventListener("click", () => { state.clip = i; state.t = 0; setPlaying(true); choose(); });
+      $("moments").appendChild(button);
+    });
+    VERSIONS.forEach((entry) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.textContent = entry[1]; button.dataset.version = entry[0];
+      button.addEventListener("click", () => { state.version = entry[0]; if (state.t > momentAt()) state.t = momentAt() - 0.6; setPlaying(true); choose(); });
+      $("versions").appendChild(button);
+    });
+    state.clip = Math.min(4, clips.length - 1);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { state.t = momentAt(); setPlaying(false); }
+    resize(); choose();
+    requestAnimationFrame(frame);
+  }).catch(() => {
+    $("status").textContent = "The clips could not be loaded. If you opened this file directly, serve its folder instead: python -m http.server";
+  });
+})();
+</script>

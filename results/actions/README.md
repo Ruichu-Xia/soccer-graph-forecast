@@ -357,6 +357,20 @@ The same changes in all four example moments (the first action in the simulation
 | 3 | 56% | takes the ball after 2.0 s | takes it after 2.4 s | takes it after 1.8 s | another player takes it after 1.6 s |
 | 4 | 78% | passes after 1.8 s | takes the ball after 2.0 s | takes the ball after 1.8 s | another player takes it after 1.2 s |
 
+### 4.3 The replay page
+
+`demo/what_if_replay.html` plays seven such moments in a 3D view that can be turned: the
+simulated players, the real ones as faint discs, the ball, the actions on a timeline, and who the
+model expects to act next. Buttons switch between the moments and between five versions of each:
+left alone, starting 8 m further away, standing still, not on the pitch, and closed down by the
+nearest opponent, who runs straight at the player at 6 m/s. The moments are evenly spaced
+through the list of validation moments after a pass, not hand-picked.
+
+```bash
+uv run python scripts/export_replay.py     # writes demo/clips.json and demo/index.html
+python -m http.server --directory demo     # then open http://localhost:8000
+```
+
 **What this is and is not.** It shows a plausible continuation under the model, and how the
 model's expectations shift when a player is moved. Nothing can check it against what would really
 have happened. The simulated ball has a speed limit but no other physics: it goes in a straight

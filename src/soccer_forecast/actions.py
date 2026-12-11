@@ -9,6 +9,7 @@ the position forecast. scripts/prepare_actions.py writes the per-half label file
 """
 
 import collections
+import json
 from pathlib import Path
 
 import numpy as np
@@ -32,7 +33,14 @@ from soccer_forecast.data import (
 )
 from soccer_forecast.graphs import to_graph
 from soccer_forecast.metrics import BATCH_SIZE
-from soccer_forecast.model import DISTANCE_SCALE, PlayerMessages, edge_features, mlp
+from soccer_forecast.model import (
+    DISTANCE_SCALE,
+    PlayerMessages,
+    build_model,
+    edge_features,
+    load_trained,
+    mlp,
+)
 
 ACTIONS = ("pass", "cross", "shot", "take", "win")  # what a player can do with the ball
 PASS, CROSS, SHOT, TAKE, WIN = range(len(ACTIONS))
@@ -194,16 +202,14 @@ def add_labels(graph: Data, label: dict) -> Data:
     return graph
 
 
-def load_labelled_graphs(
-    match_ids, k: int | None, hold_ball: bool, n_observed: int = N_OBSERVED,
-    n_future: int = N_FUTURE, stride: int = FPS, history_every: int = SAMPLE_EVERY,
-    future_every: int = SAMPLE_EVERY,
-) -> list[Data]:
-    """Load every window of the given matches as a graph that also carries its action target.
+def labelled_windows(
+    match_ids, hold_ball: bool, n_observed: int = N_OBSERVED, n_future: int = N_FUTURE,
+    stride: int = FPS, history_every: int = SAMPLE_EVERY, future_every: int = SAMPLE_EVERY,
+):
+    """Yield every window of the given matches with its action target, as (window, label).
 
-    The windows are exactly those of graphs.load_graphs with the same settings.
+    The windows are exactly those of data.load_windows with the same settings.
     """
-    graphs = []
     for match_id in match_ids:
         for half_name in ("1st", "2nd"):
             half, events = load_half(match_id, half_name), load_events(match_id, half_name)
@@ -211,8 +217,40 @@ def load_labelled_graphs(
                 window = cut_window(half, start, hold_ball, n_future, n_observed, history_every,
                                     future_every)
                 if window is not None:
-                    graphs.append(add_labels(to_graph(window, k), label_window(window, events)))
-    return graphs
+                    yield window, label_window(window, events)
+
+
+def load_labelled_graphs(match_ids, k: int | None, hold_ball: bool, **settings) -> list[Data]:
+    """Load every window of the given matches as a graph that also carries its action target.
+
+    settings are those of labelled_windows: the history, the future and the stride.
+    """
+    return [add_labels(to_graph(window, k), label)
+            for window, label in labelled_windows(match_ids, hold_ball, **settings)]
+
+
+def load_run(run_dir: Path):
+    """Load a run of scripts/train_heads.py, ready for use on the CPU.
+
+    Returns the model, its action heads, its ball head (None if it has none) and the settings
+    of the position model it is built on.
+    """
+    settings = json.loads((run_dir / "config.json").read_text())
+    config = settings["base_config"]
+    if settings["joint"]:
+        model = build_model(config)
+        model.load_state_dict(torch.load(run_dir / "model.pt", map_location="cpu"))
+    else:
+        model, _ = load_trained(Path(settings["base"]))
+    heads = ActionHeads(config["hidden_size"], model.n_future, settings["last_touch"],
+                        settings.get("rounds", 0), model.rate)
+    heads.load_state_dict(torch.load(run_dir / "heads.pt", map_location="cpu"))
+    ball_head = None
+    if settings.get("ball"):
+        ball_head = BallHead(config["hidden_size"], model.n_future, settings["last_touch"])
+        ball_head.load_state_dict(torch.load(run_dir / "ball.pt", map_location="cpu"))
+        ball_head.eval()
+    return model.eval(), heads.eval(), ball_head, config
 
 
 def head_inputs(h: torch.Tensor, batch, last_touch: bool) -> tuple[torch.Tensor, torch.Tensor]:

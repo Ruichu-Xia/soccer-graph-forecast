@@ -2,7 +2,9 @@
 
 The position model says where each player will be over the next 2 s. This adds three outputs,
 read from the same network: **who** makes the next action on the ball within those 2 s (or
-nobody), **what** it is, and **when**. There is also a first forecast of the ball.
+nobody), **what** it is, and **when**. There is also a first forecast of the ball, and a first
+simulator that rolls a moment forward on these outputs to ask "what if a player had been
+somewhere else".
 
 Only SoccerTrack v2 is used. Every number is from the validation matches (M1, M2). The test
 matches (M7, M9) were not scored for the new outputs. Nothing from the earlier studies was
@@ -44,6 +46,12 @@ The saved position model itself scores 1.0518 ± 0.0007 m over the same 3 seeds.
   time: 0.74 s).
 - **Ball, first attempt:** average error 5.6 m over 2 s when trained together with the rest, and
   6.6 m from the frozen model, against 14.5 m for "the ball stays where the model last saw it".
+
+- **A first what-if simulation:** rolled forward on its own output, the model stays useful for
+  about 4 seconds (4.7 m from the real positions, against 7.2 m if nobody moved) and then fades.
+  Moving the player it expects to act next 8 m away takes a third off their chance, and in the
+  simulation another player then acts first in 30% of moments; moving a far player changes next
+  to nothing. A picture and a replay of one such what-if are in `figures/actions/`.
 
 The chart: `figures/actions/who_acts_next.png`. Four example moments from the model trained on
 all three together, chosen by position in the list and not by hand: `figures/actions/examples.png`.
@@ -239,7 +247,110 @@ on (78%):
 - On SoccerTrack the ball is drawn between events, so these numbers mostly measure "who acts next
   and when". The Bundesliga matches, with a measured ball, are the real test.
 
-## 4. Limits
+## 4. A first what-if simulation
+
+The model forecasts 2 s. `src/soccer_forecast/simulate.py` rolls a moment further forward on the
+model's own output, by repeating three things:
+
+1. **Look.** Run the model on the last 2 s: each player's path, who acts on the ball next (or
+   nobody), in which step, and what they do.
+2. **Move.** Every player follows their forecast path until that action, or for one second if
+   no action comes sooner.
+3. **Act.** At the action the ball is at that player, who becomes "the latest event" the next
+   look is told about.
+
+Nothing recorded after the starting moment is read. What the model is shown keeps the form it was
+trained on: positions rounded to the recording's grid, and a ball that runs in straight lines
+between the spots where it was touched and then stays at the last one.
+
+### 4.1 How fast it drifts from what really happened
+
+1,088 validation moments, one every 10 s, each rolled forward 10 s
+(`scripts/simulation_drift.py`). Average distance between each player's simulated and real
+position, in metres:
+
+| Seconds ahead | 2 | 4 | 6 | 8 | 10 |
+|---|---:|---:|---:|---:|---:|
+| Simulated, most likely actions | 2.03 | 4.65 | 7.38 | 9.93 | 12.13 |
+| Simulated, actions drawn by their chances | 2.01 | 4.58 | 7.22 | 9.71 | 11.90 |
+| Players simulated, real ball and events known | 1.97 | 4.49 | 7.12 | 9.62 | 11.84 |
+| Fitted straight line | 2.71 | 6.31 | 10.27 | 14.39 | 18.48 |
+| Nobody moves | 3.99 | 7.22 | 9.92 | 12.18 | 14.03 |
+| Simulated is closer than nobody moving by | 49% | 36% | 26% | 18% | 14% |
+| Distance simulated players cover, share of real | 84% | 79% | 74% | 69% | 66% |
+| A model with three paths per player, most likely path | 2.36 | 5.55 | 8.93 | 12.10 | 14.77 |
+| Distance its players cover, share of real | 100% | 105% | 108% | 110% | 110% |
+
+- **It is useful for about 4 seconds.** After 4 s a simulated player is 4.7 m from where
+  they really went, 36% closer than if nobody had moved. After 10 s it is 12.1 m and only
+  14% closer.
+- **Guessing the ball costs little.** Knowing the real ball and events improves the players'
+  positions by 0.06 m at 2 s and 0.29 m at 10 s. The limit is the position forecast itself.
+- **Simulated play slows down.** Each forecast is the most likely path, which is a cautious
+  average, and that compounds: simulated players cover 84% of the real distance after 2 s
+  and 66% after 10 s. A simulation also has fewer actions: 2.9 per 10 s against 3.8
+  in the recording.
+- **The slowing can be traded for accuracy.** A model trained to give each player three possible
+  paths (`--paths 3`), following the most likely one, covers 100% to 110% of the real distance,
+  but is further from the real positions: 5.5 m after 4 s instead of 4.7 m. It names the next
+  player just as often. The what-ifs below use the single-path model.
+
+### 4.2 What if a player had been somewhere else
+
+**Across all moments, at the moment itself.** In each of the 3,375 validation moments right
+after a pass, the player the model thinks most likely to act next was moved
+(`scripts/what_if_actions.py`). Their last 2 s keep their shape; only where they are changes. As
+recorded, the model gives that player a 65.5% chance.
+
+| Moved by | Away from where the ball was last seen: their chance | the model's first choice changes | Toward it: their chance | first choice changes | Check, the player furthest from the ball moved instead: chance | first choice changes |
+|---|---:|---:|---:|---:|---:|---:|
+| 2 m | 62.1% | 10% | 64.3% | 8% | 65.4% | 0.1% |
+| 4 m | 56.4% | 21% | 59.1% | 18% | 65.3% | 0.4% |
+| 8 m | 43.8% | 36% | 43.0% | 40% | 64.9% | 0.8% |
+| 12 m | 33.6% | 49% | 28.5% | 59% | 64.2% | 1.3% |
+| 16 m | 25.8% | 58% | 19.1% | 72% | 63.2% | 2.0% |
+
+The further the expected player is moved, the more the model's expectation shifts, and moving a
+player far from the ball changes next to nothing.
+
+**Across many moments, played forward.** 675 of those moments (every fifth), each simulated
+4 s as recorded and with that player 8 m further from the ball:
+
+| In the simulation | As recorded | Player moved |
+|---|---:|---:|
+| The expected player makes the first action | 86% | 59% |
+| Another player makes it | | 30% |
+| Nobody acts within 4 s | | 11% |
+
+When the moved player still acts first, it is 0.5 s later on average.
+
+**One moment, played forward.** The third of the four example moments, with the expected next
+player moved 8 m away from the ball (`figures/actions/what_if.png`):
+
+- At the moment itself their chance of acting next falls from 56% to 14%, and a
+  teammate's rises from 18% to 40%.
+- Played forward 4 s (`figures/actions/what_if_replay.gif`, beside what really happened): as
+  recorded, the simulation has that player take the ball after 2.0 s. Moved, they still
+  take it, after 2.4 s.
+- Over 50 runs with drawn actions the ball ends with that player in 50 as recorded and in 39
+  when moved.
+
+The same change in all four example moments:
+
+| Example | That player's chance, recorded | moved | Their first action in the simulation, recorded | moved |
+|---|---:|---:|---|---|
+| 1 | 94% | 57% | takes the ball after 0.2 s | after 0.8 s |
+| 2 | 99% | 89% | passes after 0.2 s | takes the ball after 0.8 s |
+| 3 | 56% | 14% | takes the ball after 2.0 s | after 2.4 s |
+| 4 | 78% | 55% | passes after 1.8 s | takes the ball after 2.0 s |
+
+**What this is and is not.** It shows a plausible continuation under the model, and how the
+model's expectations shift when a player is moved. Nothing can check it against what would really
+have happened. The simulated ball has no physics: it goes to whoever the model says takes it
+next, even if a real pass could not have reached them.
+
+
+## 5. Limits
 
 - **Validation only.** Each version of the heads was trained in one setting, and the action
   weight was tried at two values, all judged on the validation matches. The test matches have not
@@ -258,7 +369,7 @@ on (78%):
 - **With no other players, one thing still looks at everyone:** the "nobody" score reads the
   average of all players' states. No player's own score can see another player.
 
-## 5. Reproduce
+## 6. Reproduce
 
 ```bash
 uv run python scripts/prepare_actions.py        # needs data/raw/bas/ from SoccerTrack v2
@@ -270,17 +381,22 @@ uv run python scripts/train_heads.py --base "$BASE" --name heads_all_touch_ball 
 uv run python scripts/train_heads.py --base "$BASE" --name joint_all_touch_w01 --last-touch --joint --action-weight 0.1
 uv run python scripts/train_heads.py --base "$BASE" --name joint_all_touch_w01_ball --last-touch --joint --action-weight 0.1 --ball
 uv run python scripts/action_examples.py --run outputs/actions/joint_all_touch_w01_ball
+uv run python scripts/simulation_drift.py --run outputs/actions/joint_all_touch_w01 --every 10
+uv run python scripts/train_heads.py --base "$BASE" --name joint_all_touch_w01_p3 --last-touch --joint --action-weight 0.1 --paths 3
+uv run python scripts/simulation_drift.py --run outputs/actions/joint_all_touch_w01_p3 --every 10 --out simulation_paths.json
+uv run python scripts/what_if_actions.py --run outputs/actions/joint_all_touch_w01_ball
 uv run python scripts/figures_actions.py outputs/actions
 ```
 
 For the other graphs, change `neighbors-all` in `BASE` to `neighbors-0` or `neighbors-8`; for the
 other seeds, change `seed-0` and add `--seed`. Runs are written to `outputs/actions/`; the ones
 reported here are copied to `results/actions/runs/` with their settings, scores, log and trained
-heads. The trained model itself is kept for the two main joint runs only.
+heads. The trained model itself is kept for three joint runs only: positions and actions, the
+one with the ball, and the one with three paths per player.
 The label files in `data/processed/actions/` are not in the repository: they derive from
 SoccerTrack's event files, which need access approval on Hugging Face.
 
-## 6. What comes next
+## 7. What comes next
 
 The same outputs on the Bundesliga matches, where the ball is measured. Three things were measured
 for that step and are not yet fixed:

@@ -21,39 +21,17 @@ from soccer_forecast.actions import (
     ACTIONS,
     CROSS,
     PASS,
-    ActionHeads,
-    BallHead,
     ball_candidates,
     likely_path,
     load_labelled_graphs,
+    load_run,
     who_scores,
 )
 from soccer_forecast.data import FPS, SAMPLE_EVERY, VAL_MATCHES
 from soccer_forecast.graphs import neighbor_count, window_settings
-from soccer_forecast.model import build_model, load_trained
 
 RESULTS = Path("results/actions")
 SECONDS = SAMPLE_EVERY / FPS  # one forecast step
-
-
-def load_run(run_dir: Path):
-    """Load a run of scripts/train_heads.py: the model, its heads, and the base run's settings."""
-    settings = json.loads((run_dir / "config.json").read_text())
-    config = settings["base_config"]
-    if settings["joint"]:
-        model = build_model(config)
-        model.load_state_dict(torch.load(run_dir / "model.pt", map_location="cpu"))
-    else:
-        model, _ = load_trained(Path(settings["base"]))
-    heads = ActionHeads(config["hidden_size"], model.n_future, settings["last_touch"],
-                        settings.get("rounds", 0), model.rate)
-    heads.load_state_dict(torch.load(run_dir / "heads.pt", map_location="cpu"))
-    ball_head = None
-    if settings.get("ball"):
-        ball_head = BallHead(config["hidden_size"], model.n_future, settings["last_touch"])
-        ball_head.load_state_dict(torch.load(run_dir / "ball.pt", map_location="cpu"))
-        ball_head.eval()
-    return model.eval(), heads.eval(), ball_head, config
 
 
 @torch.no_grad()

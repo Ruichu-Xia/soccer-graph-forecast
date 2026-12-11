@@ -114,8 +114,19 @@ def points(path: list) -> np.ndarray:
     return np.array([[np.nan, np.nan] if p is None else p for p in path], dtype=float)
 
 
-def draw_example(ax, example: dict) -> None:
-    """Draw one moment: the players, who the model expects to act next, and who really does."""
+def view_of(example: dict, player: int) -> tuple[np.ndarray, float]:
+    """Return a view (centre, half width in metres) that shows the ball and one player."""
+    now, ball = np.array(example["now"]), np.array(example["ball"])
+    centre, apart = (ball + now[player]) / 2, np.abs(ball - now[player])
+    return centre, max(27.0, apart[0] / 2 + 8, (apart[1] / 2 + 8) * 27 / 17)
+
+
+def draw_example(ax, example: dict, real: bool = True, view: tuple | None = None) -> None:
+    """Draw one moment: the players, who the model expects to act next, and who really does.
+
+    With real=False nothing from the recording's future is drawn: no ring on the player who
+    really acts next, no real ball path and no title. view fixes what part of the pitch shows.
+    """
     now, ball = np.array(example["now"]), np.array(example["ball"])
     actor = example["actor"]
     draw_pitch(ax)
@@ -130,18 +141,20 @@ def draw_example(ax, example: dict) -> None:
             ax.annotate(f"{chance:.0%}", position, xytext=(10, 9), textcoords="offset points",
                         fontsize=10, fontweight="bold", color=INK, zorder=7)
         ax.scatter(*position, s=70, color=colour, zorder=4, linewidth=1, edgecolor="white")
-    ax.scatter(*now[actor], s=230, facecolor="none", edgecolor=INK, linewidth=2.2, zorder=5)
-    real = points(example["real_ball"])
-    ax.plot(*np.vstack([ball, real]).T, color=INK, linewidth=1.4, zorder=5)
+    if real:
+        ax.scatter(*now[actor], s=230, facecolor="none", edgecolor=INK, linewidth=2.2, zorder=5)
+        ax.plot(*np.vstack([ball, points(example["real_ball"])]).T, color=INK, linewidth=1.4,
+                zorder=5)
     if "ball_forecast" in example:
         forecast = np.vstack([ball, example["ball_forecast"]])
         ax.plot(*forecast.T, color=AQUA, linewidth=2.2, linestyle=(0, (4, 2)), zorder=6)
     ax.scatter(*ball, s=34, color=INK, edgecolor="white", linewidth=1, zorder=8)
     # Show the ball and the real next player with room to spare, in the same shape every time.
-    centre, apart = (ball + now[actor]) / 2, np.abs(ball - now[actor])
-    half_width = max(27.0, apart[0] / 2 + 8, (apart[1] / 2 + 8) * 27 / 17)
+    centre, half_width = view or view_of(example, actor)
     ax.set_xlim(centre[0] - half_width, centre[0] + half_width)
     ax.set_ylim(centre[1] - half_width * 17 / 27, centre[1] + half_width * 17 / 27)
+    if not real:
+        return
     right = example["picked"] == actor
     ax.set_title(f"Real: {WORDS[example['what']]} in {example['when']:.1f} s.  "
                  f"Model: {'right player' if right else 'wrong player'}, "
@@ -182,6 +195,114 @@ def examples() -> None:
     print("wrote", FIGURES / "examples.png")
 
 
+def what_if() -> None:
+    """One moment as recorded and with one player moved: who the model expects to act next."""
+    path = RESULTS / "what_if.json"
+    if not path.exists():
+        print("skipped the what-if: run scripts/what_if_actions.py first")
+        return
+    data = json.loads(path.read_text())
+    before, after, mover = data["before"], data["after"], data["mover"]
+    metres = float(np.linalg.norm(data["offset"]))
+    view = view_of(before, mover)
+    view = (view[0], view[1] + metres / 2)
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.9))
+    titles = ("As recorded", f"What if this player had been {metres:.0f} m further from the ball?")
+    for ax, example, title in zip(axes, (before, after), titles):
+        draw_example(ax, example, real=False, view=view)
+        ax.scatter(*example["now"][mover], s=230, facecolor="none", edgecolor=INK, linewidth=2.2,
+                   zorder=5)
+        ax.set_title(title, fontsize=11.5)
+    axes[1].annotate("", after["now"][mover], before["now"][mover], zorder=6,
+                     arrowprops={"arrowstyle": "->", "color": INK, "linewidth": 1.6,
+                                 "linestyle": (0, (3, 2))})
+    handles = [
+        Line2D([], [], marker="o", linestyle="", markersize=9, color=BLUE,
+               label="team defending the left end"),
+        Line2D([], [], marker="o", linestyle="", markersize=9, color=ORANGE,
+               label="team defending the right end"),
+        Line2D([], [], marker="o", linestyle="", markersize=13, markerfacecolor="none",
+               markeredgecolor=INK, markeredgewidth=2, label="the player who is moved"),
+        Line2D([], [], marker="o", linestyle="", markersize=5, color=INK,
+               label="where the ball was last seen (a pass has just left from here)"),
+        Line2D([], [], color=AQUA, linewidth=2.2, linestyle=(0, (4, 2)),
+               label="the model's forecast of the ball"),
+    ]
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=2)
+    fig.text(0.5, -0.02, "Percentages: the model's chance that this player is the next to act on "
+             "the ball (shown from 5%). Thin tails: the last 2 s.", ha="center", color=INK)
+    fig.tight_layout()
+    fig.savefig(FIGURES / "what_if.png")
+    plt.close(fig)
+    print("wrote", FIGURES / "what_if.png")
+
+
+def draw_replay_frame(ax, version: dict, team: list, step: int, mover: int, view: tuple,
+                      title: str) -> None:
+    """Draw one 0.2 s step of a replay: the players, their last second, and the ball."""
+    draw_pitch(ax)
+    for player, path in enumerate(version["positions"]):
+        trail = points(path[max(step - 5, 0):step + 1])
+        colour = TEAMS[team[player]]
+        ax.plot(trail[:, 0], trail[:, 1], color=colour, alpha=0.45, linewidth=1.4, zorder=3)
+        ax.scatter(*trail[-1], s=70, color=colour, zorder=4, linewidth=1, edgecolor="white")
+    ax.scatter(*points(version["positions"][mover][step:step + 1])[0], s=230, facecolor="none",
+               edgecolor=INK, linewidth=2.2, zorder=5)
+    ball = points(version["ball"][:step + 1])
+    ax.plot(ball[-6:, 0], ball[-6:, 1], color=INK, linewidth=1.2, zorder=6)
+    ax.scatter(*ball[-1], s=34, color=INK, edgecolor="white", linewidth=1, zorder=8)
+    for at, player, action in version.get("events", []):
+        if at <= step < at + 6:  # name an action for a little over a second
+            ax.annotate(WORDS[action], points(version["positions"][player][step:step + 1])[0],
+                        xytext=(10, 10), textcoords="offset points", fontsize=10,
+                        fontweight="bold", color=INK, zorder=9)
+    centre, half_width = view
+    ax.set_xlim(centre[0] - half_width, centre[0] + half_width)
+    ax.set_ylim(centre[1] - half_width * 17 / 27, centre[1] + half_width * 17 / 27)
+    ax.set_title(title, fontsize=11.5)
+
+
+def what_if_replay() -> None:
+    """The what-if moment played forward: what really happened, and the two simulations."""
+    path = RESULTS / "what_if_replay.json"
+    if not path.exists():
+        print("skipped the what-if replay: run scripts/what_if_actions.py first")
+        return
+    from PIL import Image  # only this figure needs it
+
+    data = json.loads(path.read_text())
+    mover, start = data["mover"], data["history_steps"]
+    metres = float(np.linalg.norm(data["offset"]))
+    first = {"now": [path[start] for path in data["real"]["positions"]],
+             "ball": data["recorded"]["ball"][start]}
+    view = view_of(first, mover)
+    view = (view[0], view[1] + 6)
+    panels = (("real", "What really happened"),
+              ("recorded", "Simulated from this moment"),
+              ("moved", f"Simulated with the ringed player {metres:.0f} m further away"))
+    frames = []
+    for step in range(len(data["real"]["positions"][0])):
+        fig, axes = plt.subplots(1, 3, figsize=(16.5, 4.2), dpi=100)
+        for ax, (name, title) in zip(axes, panels):
+            draw_replay_frame(ax, data[name], data["team"], step, mover, view, title)
+        seconds = (step - start) * 0.2
+        clock = (f"{-seconds:.1f} s before the moment" if seconds < 0 else
+                 f"{seconds:.1f} s after the moment" + ("" if seconds else ": the two on the right "
+                                                        "are simulated from here"))
+        fig.suptitle(clock, y=0.04, fontsize=12, color=INK)
+        fig.tight_layout(rect=(0, 0.06, 1, 1))
+        fig.canvas.draw()
+        frames.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())).convert("P"))
+        plt.close(fig)
+    pauses = [200] * len(frames)
+    pauses[start], pauses[-1] = 1500, 2500  # hold on the moment itself and on the ending
+    frames[0].save(FIGURES / "what_if_replay.gif", save_all=True, append_images=frames[1:],
+                   duration=pauses, loop=0)
+    print("wrote", FIGURES / "what_if_replay.gif")
+
+
 if __name__ == "__main__":
     who_acts_next(Path(sys.argv[1]) if len(sys.argv) > 1 else RUNS)
     examples()
+    what_if()
+    what_if_replay()

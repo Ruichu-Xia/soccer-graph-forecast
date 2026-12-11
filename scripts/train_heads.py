@@ -48,6 +48,8 @@ def parse_args() -> argparse.Namespace:
                         help="also tell the heads who made the latest event, what it was and "
                         "how long ago")
     parser.add_argument("--ball", action="store_true", help="also forecast the ball's path")
+    parser.add_argument("--paths", type=int, default=None,
+                        help="with --joint, paths forecast per player (default: the base run's)")
     parser.add_argument("--rounds", type=int, default=0,
                         help="extra rounds of messages between players that belong to the heads")
     parser.add_argument("--epochs", type=int, default=None,
@@ -103,6 +105,8 @@ def main() -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
 
     base_model, config = load_trained(args.base)
+    if args.joint and args.paths:
+        config = {**config, "paths": args.paths}
     base_scores = json.loads((args.base / "metrics.json").read_text())
     model = build_model(config) if args.joint else base_model
     model = model.to(args.device)

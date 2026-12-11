@@ -14,7 +14,11 @@ page points at the public copies on GitHub unless --local is given.
 In post.md, a picture is one line followed by its caption in asterisks:
 
     ![what the picture shows](../figures/task.png)
-    *The caption. Image by author.*
+    *The caption.*
+
+Medium has two heading sizes. We could not test how it sizes a pasted <h2> or <h3>, so the page
+uses the tags at the two ends: a section (## in post.md) becomes an <h1>, like the title, and a
+subsection (###) becomes an <h4>, like the subtitle.
 
 The checks are Medium's limits: code no wider than 70 characters, and every picture present.
 """
@@ -36,8 +40,10 @@ PAGE = """<!doctype html>
 <style>
   body {{ max-width: 720px; margin: 40px auto; padding: 0 16px; color: #242424;
          font: 19px/1.6 Georgia, "Times New Roman", serif; background: #fff; }}
-  h1, h2, h3 {{ font-family: Helvetica, Arial, sans-serif; line-height: 1.25; }}
-  h2.subtitle {{ font-weight: 400; color: #6b6b6b; margin-top: -8px; }}
+  h1, h4 {{ font-family: Helvetica, Arial, sans-serif; line-height: 1.25; }}
+  h1.section {{ font-size: 1.5em; margin-top: 2em; }}
+  h4 {{ font-size: 1.12em; margin: 1.7em 0 0.4em; }}
+  h4.subtitle {{ font-size: 1.2em; font-weight: 400; color: #6b6b6b; margin-top: -8px; }}
   figure {{ margin: 32px 0; text-align: center; }}
   img {{ max-width: 100%; height: auto; }}
   figcaption {{ font: 14px/1.4 Helvetica, Arial, sans-serif; color: #6b6b6b; margin-top: 8px; }}
@@ -79,9 +85,12 @@ def to_html(text: str, local: bool) -> str:
     if pictures != text.count("\n!["):
         raise ValueError("a picture is not followed by a caption in asterisks")
     # The line under the title is the subtitle.
-    body = re.sub(r"(</h1>\s*)<p><em>(.*?)</em></p>", r'\1<h2 class="subtitle">\2</h2>', body,
+    body = re.sub(r"(</h1>\s*)<p><em>(.*?)</em></p>", r'\1<h4 class="subtitle">\2</h4>', body,
                   count=1)
     title = re.search(r"<h1>(.*?)</h1>", body)[1]
+    # Sections and subsections get the two heading tags Medium is sure to keep apart.
+    body = (body.replace("<h2>", '<h1 class="section">').replace("</h2>", "</h1>")
+            .replace("<h3>", "<h4>").replace("</h3>", "</h4>"))
     return PAGE.format(title=title, body=body)
 
 
